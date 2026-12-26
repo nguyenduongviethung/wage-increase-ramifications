@@ -21,6 +21,29 @@ APP_CSS = """
     color: #64748B; white-space: normal; overflow-wrap: anywhere;
     line-height: 1.25;
 }
+.kpi-card {
+    background: #FFFFFF; padding: 18px 20px; border-radius: 16px;
+    border: 1px solid #DBEAFE; border-top: 3px solid #2563EB;
+    box-shadow: 0 6px 20px #243B530D;
+    min-height: 118px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+}
+.kpi-label {
+    color: #64748B;
+    font-size: 0.875rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.kpi-value {
+    color: #243247;
+    font-size: 2.1rem;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
 [data-testid="stHorizontalBlock"] { align-items: stretch !important; }
 [data-testid="stHorizontalBlock"] > [data-testid="column"] {
     display: flex; flex-direction: column; min-height: 0;

@@ -3,10 +3,13 @@
 import streamlit as st
 
 from src.components import (
+    DASHBOARD_FRAGMENT_KEY,
+    get_scenario_config,
+    render_assumption,
     render_department_detail_table,
     render_department_section,
     render_distribution_section,
-    render_header,
+    render_hero,
     render_impact_section,
     render_sidebar,
 )
@@ -28,29 +31,38 @@ st.set_page_config(
 inject_styles()
 
 employees = load_employee_data()
-config = render_sidebar(employees)
+render_hero()
+render_sidebar(employees)
 
-scenario = simulate_increase(
-    employees,
-    config.proposed_wage,
-    config.required_service_years,
-    config.hours_per_year,
-)
-impact_by_department = summarize_department_impact(scenario)
-kpis = compute_kpis(scenario, impact_by_department, config.selected_department)
-distribution_axis = compute_distribution_axis(scenario)
 
-render_header(config.hours_per_year, len(scenario))
-
-impact_column, department_column = st.columns(2)
-with impact_column:
-    render_impact_section(scenario, config)
-with department_column:
-    render_department_section(
-        impact_by_department, kpis, config.selected_department
+@st.fragment(key=DASHBOARD_FRAGMENT_KEY)
+def render_dashboard() -> None:
+    """Render all reactive dashboard content inside an isolated fragment."""
+    config = get_scenario_config()
+    scenario = simulate_increase(
+        employees,
+        config.proposed_wage,
+        config.required_service_years,
+        config.hours_per_year,
     )
+    impact_by_department = summarize_department_impact(scenario)
+    kpis = compute_kpis(scenario, impact_by_department, config.selected_department)
+    distribution_axis = compute_distribution_axis(scenario)
 
-render_distribution_section(
-    scenario, distribution_axis, config.selected_department
-)
-render_department_detail_table(impact_by_department)
+    render_assumption(config.hours_per_year, len(scenario))
+
+    impact_column, department_column = st.columns(2)
+    with impact_column:
+        render_impact_section(scenario, config)
+    with department_column:
+        render_department_section(
+            impact_by_department, kpis, config.selected_department
+        )
+
+    render_distribution_section(
+        scenario, distribution_axis, config.selected_department
+    )
+    render_department_detail_table(impact_by_department)
+
+
+render_dashboard()
