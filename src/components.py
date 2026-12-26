@@ -193,7 +193,7 @@ def render_impact_section(
             config.selected_department,
         ),
         width="stretch",
-        height=420,
+        height=440,
         key="impact-scatter-chart",
         alt=(
             f"Phân bố mức lương giờ theo thâm niên với mức sàn "
@@ -324,6 +324,7 @@ def render_distribution_section(
     """Render side-by-side current and projected wage distribution charts."""
     st.subheader("Phân phối mức lương")
     current_col, projected_col = st.columns(2)
+    chart_height = 380 if selected_department else 350
     with current_col:
         st.echarts_chart(
             make_distribution_chart(
@@ -336,7 +337,7 @@ def render_distribution_section(
                 selected_department,
             ),
             width="stretch",
-            height=340,
+            height=chart_height,
             key="distribution-current-chart",
             alt="Phân phối mức lương giờ hiện tại của nhân viên",
         )
@@ -352,7 +353,7 @@ def render_distribution_section(
                 selected_department,
             ),
             width="stretch",
-            height=340,
+            height=chart_height,
             key="distribution-projected-chart",
             alt="Phân phối mức lương giờ dự kiến sau khi áp dụng kịch bản",
         )
