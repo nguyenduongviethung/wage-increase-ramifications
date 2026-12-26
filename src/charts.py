@@ -94,11 +94,11 @@ def make_impact_share_chart(
             "formatter": "{a}<br/>{b}: {c}%",
         },
         "grid": {
-            "left": 125 if selected_department else 12,
+            "left": 12,
             "right": 16,
             "top": 8,
             "bottom": 26,
-            "containLabel": False,
+            "containLabel": True,
         },
         "xAxis": {
             "type": "value",
