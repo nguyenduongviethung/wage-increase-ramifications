@@ -182,12 +182,12 @@ def make_scatter_chart(
         groups = (
             (
                 ~employees["Impacted"] & ~selected,
-                "Không tăng · phòng ban khác",
+                "Không tăng · Phòng ban khác",
                 COLORS["unaffected_light"],
             ),
             (
                 employees["Impacted"] & ~selected,
-                "Được tăng · phòng ban khác",
+                "Được tăng · Phòng ban khác",
                 COLORS["affected_light"],
             ),
             (
@@ -244,7 +244,6 @@ def make_scatter_chart(
         yaxis_title="Lương hiện tại / giờ",
         yaxis_tickprefix="$",
         legend_title_text="",
-        height=430,
         margin={"l": 12, "r": 12, "t": 55, "b": 12},
         hovermode="closest",
     )
@@ -290,7 +289,6 @@ def make_department_chart(
         xaxis={"visible": False},
         yaxis_title=None,
         showlegend=False,
-        height=max(250, len(chart_data) * 29 + 65),
         margin={"l": 8, "r": 55, "t": 45, "b": 8},
     )
     return fig
@@ -319,14 +317,14 @@ def make_distribution_chart(
                 f"Được tăng · {selected_department}",
                 COLORS["affected_dark"],
             ),
-            (True, False, "Được tăng · phòng ban khác", COLORS["affected_light"]),
+            (True, False, "Được tăng · Phòng ban khác", COLORS["affected_light"]),
             (
                 False,
                 True,
                 f"Không tăng · {selected_department}",
                 COLORS["unaffected_dark"],
             ),
-            (False, False, "Không tăng · phòng ban khác", COLORS["unaffected_light"]),
+            (False, False, "Không tăng · Phòng ban khác", COLORS["unaffected_light"]),
         )
     else:
         groups = (
@@ -414,18 +412,26 @@ def main() -> None:
             background: #FFFFFF; padding: 18px 20px; border-radius: 16px;
             border: 1px solid #DBEAFE; border-top: 3px solid #2563EB;
             box-shadow: 0 6px 20px #243B530D;
-            box-sizing: border-box; min-height: 205px;
-            display: flex; align-items: center;
-        }
-        [data-testid="stMetric"] > div {
-            width: 100%; display: flex; flex-direction: column;
-            justify-content: center;
         }
         [data-testid="stMetricLabel"],
         [data-testid="stMetricLabel"] > div,
         [data-testid="stMetricLabel"] p {
             color: #64748B; white-space: normal; overflow-wrap: anywhere;
             line-height: 1.25;
+        }
+        [data-testid="stHorizontalBlock"] { align-items: stretch; }
+        [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+            display: flex; flex-direction: column;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="column"]
+        > div[data-testid="stVerticalBlock"] {
+            flex: 1; display: flex; flex-direction: column;
+        }
+        .st-key-department-chart-row {
+            flex: 1; min-height: 0; display: flex; flex-direction: column;
+        }
+        .st-key-department-chart-row [data-testid="stHorizontalBlock"] {
+            flex: 1; align-items: stretch;
         }
         .hero {
             background: linear-gradient(115deg, #123A70, #2563EB);
@@ -511,69 +517,77 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    left, right = st.columns(2)
-    with left:
+    impact_by_department = (
+        scenario.groupby(DEPARTMENT_COLUMN, as_index=False)
+        .agg(
+            annual_increase=("Annual Increase", "sum"),
+            employees_impacted=("Impacted", "sum"),
+        )
+        .sort_values("annual_increase", ascending=False)
+    )
+    if selected_department:
+        selected_impact = impact_by_department.loc[
+            impact_by_department[DEPARTMENT_COLUMN].eq(selected_department)
+        ].iloc[0]
+        displayed_annual_cost = float(selected_impact["annual_increase"])
+        displayed_impacted_count = int(selected_impact["employees_impacted"])
+        metric_scope = f" · {selected_department}"
+    else:
+        displayed_annual_cost = annual_cost
+        displayed_impacted_count = count_impacted
+        metric_scope = ""
+
+    impact_column, department_column = st.columns(2)
+    with impact_column:
         st.subheader("Tỷ lệ nhân sự bị ảnh hưởng")
         render_impact_legend(selected_department)
         st.plotly_chart(
             make_impact_share_chart(scenario, selected_department),
-            use_container_width=True,
+            width="stretch",
         )
         st.plotly_chart(
             make_scatter_chart(
                 scenario, proposed_wage, required_service, selected_department
             ),
-            use_container_width=True,
+            width="stretch",
+            height="stretch",
         )
-    with right:
+    with department_column:
         st.subheader("Tác động theo phòng ban")
-        impact_by_department = (
-            scenario.groupby(DEPARTMENT_COLUMN, as_index=False)
-            .agg(
-                annual_increase=("Annual Increase", "sum"),
-                employees_impacted=("Impacted", "sum"),
-            )
-            .sort_values("annual_increase", ascending=False)
-        )
-        if selected_department:
-            selected_impact = impact_by_department.loc[
-                impact_by_department[DEPARTMENT_COLUMN].eq(selected_department)
-            ].iloc[0]
-            displayed_annual_cost = float(selected_impact["annual_increase"])
-            displayed_impacted_count = int(selected_impact["employees_impacted"])
-            metric_scope = f" · {selected_department}"
-        else:
-            displayed_annual_cost = annual_cost
-            displayed_impacted_count = count_impacted
-            metric_scope = ""
-        cost_chart, headcount_chart = st.columns(2)
-        with cost_chart:
+        cost_metric, headcount_metric = st.columns(2)
+        with cost_metric:
             st.metric(
                 f"Chi phí tăng lương/năm{metric_scope}",
                 f"${displayed_annual_cost:,.0f}",
             )
-            st.plotly_chart(
-                make_department_chart(
-                    impact_by_department,
-                    "annual_increase",
-                    selected_department,
-                    "$",
-                ),
-                use_container_width=True,
-            )
-        with headcount_chart:
+        with headcount_metric:
             st.metric(
                 f"Nhân viên được tăng lương{metric_scope}",
                 f"{displayed_impacted_count:,}",
             )
-            st.plotly_chart(
-                make_department_chart(
-                    impact_by_department,
-                    "employees_impacted",
-                    selected_department,
-                ),
-                use_container_width=True,
-            )
+        with st.container(key="department-chart-row"):
+            cost_chart, headcount_chart = st.columns(2)
+            with cost_chart:
+                st.plotly_chart(
+                    make_department_chart(
+                        impact_by_department,
+                        "annual_increase",
+                        selected_department,
+                        "$",
+                    ),
+                    width="stretch",
+                    height="stretch",
+                )
+            with headcount_chart:
+                st.plotly_chart(
+                    make_department_chart(
+                        impact_by_department,
+                        "employees_impacted",
+                        selected_department,
+                    ),
+                    width="stretch",
+                    height="stretch",
+                )
 
     st.subheader("Phân phối mức lương")
     minimum_band = int(
@@ -601,7 +615,7 @@ def main() -> None:
                 distribution_y_step,
                 selected_department,
             ),
-            use_container_width=True,
+            width="stretch",
         )
     with projected:
         st.plotly_chart(
@@ -614,7 +628,7 @@ def main() -> None:
                 distribution_y_step,
                 selected_department,
             ),
-            use_container_width=True,
+            width="stretch",
         )
 
     with st.expander("Chi tiết theo phòng ban"):
@@ -628,7 +642,7 @@ def main() -> None:
         st.dataframe(
             detail.style.format({"Chi phí tăng / năm": "${:,.0f}"}),
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
         )
 
 
