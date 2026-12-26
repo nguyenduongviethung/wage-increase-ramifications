@@ -244,6 +244,7 @@ def make_scatter_chart(
         yaxis_title="Lương hiện tại / giờ",
         yaxis_tickprefix="$",
         legend_title_text="",
+        height=420,  # <--- Thêm dòng này
         margin={"l": 12, "r": 12, "t": 55, "b": 12},
         hovermode="closest",
     )
@@ -289,6 +290,7 @@ def make_department_chart(
         xaxis={"visible": False},
         yaxis_title=None,
         showlegend=False,
+        height=498,  # <--- Thêm dòng này (tinh chỉnh +-10px nếu cần khớp từng pixel)
         margin={"l": 8, "r": 55, "t": 45, "b": 8},
     )
     return fig
@@ -419,16 +421,23 @@ def main() -> None:
             color: #64748B; white-space: normal; overflow-wrap: anywhere;
             line-height: 1.25;
         }
-        [data-testid="stHorizontalBlock"] { align-items: stretch; }
+        [data-testid="stHorizontalBlock"] { align-items: stretch !important; }
         [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-            display: flex; flex-direction: column;
+            display: flex; flex-direction: column; min-height: 0;
         }
         [data-testid="stHorizontalBlock"] > [data-testid="column"]
+        > div[data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"] > [data-testid="column"]
+        > div[data-testid="stVerticalBlockBorderWrapper"] {
+            flex: 1; min-height: 0; display: flex; flex-direction: column;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"]
         > div[data-testid="stVerticalBlock"] {
-            flex: 1; display: flex; flex-direction: column;
+            flex: 1; min-height: 0; display: flex; flex-direction: column;
         }
         .st-key-department-chart-row {
-            flex: 1; min-height: 0; display: flex; flex-direction: column;
+            flex: 1; min-height: 0; height: 100%;
+            display: flex; flex-direction: column;
         }
         .st-key-department-chart-row [data-testid="stHorizontalBlock"] {
             flex: 1; align-items: stretch;
@@ -455,6 +464,23 @@ def main() -> None:
         .impact-legend-swatch {
             display: inline-block; flex: 0 0 12px; width: 12px; height: 12px;
             border-radius: 3px;
+        }
+        .impact-legend {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: center; column-gap: 12px; row-gap: 6px;
+            height: 52px; /* Đổi từ min-height sang height cố định */
+            margin-bottom: 4px;
+            color: #475569; font-size: 0.78rem;
+        }
+
+        [data-testid="stMetric"] {
+            background: #FFFFFF; padding: 18px 20px; border-radius: 16px;
+            border: 1px solid #DBEAFE; border-top: 3px solid #2563EB;
+            box-shadow: 0 6px 20px #243B530D;
+            min-height: 118px; /* Khóa chiều cao tối thiểu để tên phòng ban dài không đẩy lệch */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
         }
         </style>
         """,
@@ -565,7 +591,7 @@ def main() -> None:
                 f"Nhân viên được tăng lương{metric_scope}",
                 f"{displayed_impacted_count:,}",
             )
-        with st.container(key="department-chart-row"):
+        with st.container(key="department-chart-row", height="stretch"):
             cost_chart, headcount_chart = st.columns(2)
             with cost_chart:
                 st.plotly_chart(
