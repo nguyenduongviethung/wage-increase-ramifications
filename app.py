@@ -1,5 +1,7 @@
+from html import escape
 from math import ceil
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -11,9 +13,13 @@ RATE_COLUMN = "Hrly Rate"
 SERVICE_COLUMN = "Service Time in Years"
 DEPARTMENT_COLUMN = "Budget Area"
 COLORS = {
-    "affected": "#6D4AFF",
+    "affected": "#2563EB",
     "unaffected": "#D9DEE8",
-    "line": "#343853",
+    "affected_dark": "#1D4ED8",
+    "affected_light": "#93C5FD",
+    "unaffected_dark": "#64748B",
+    "unaffected_light": "#CBD5E1",
+    "line": "#334155",
     "accent": "#FF8A3D",
 }
 
@@ -50,56 +56,165 @@ def simulate_increase(
     return result
 
 
-def make_impact_share_chart(impacted_count: int, employee_count: int) -> go.Figure:
-    unaffected_count = employee_count - impacted_count
+def make_impact_share_chart(
+    employees: pd.DataFrame, selected_department: Optional[str]
+) -> go.Figure:
     fig = go.Figure()
-    for count, label, color in (
-        (impacted_count, "Được tăng lương", COLORS["affected"]),
-        (unaffected_count, "Không thay đổi", COLORS["unaffected"]),
-    ):
-        share = count / employee_count * 100 if employee_count else 0
-        fig.add_bar(
-            x=[share],
-            y=["Nhân sự"],
-            orientation="h",
-            name=label,
-            marker_color=color,
-            customdata=[[count, share]],
-            text=[f"{count:,} ({share:.1f}%)" if share >= 14 else ""],
-            textposition="inside",
-            insidetextanchor="middle",
-            hovertemplate=(
-                f"{label}<br>%{{customdata[0]:,}} nhân viên"
-                " (%{customdata[1]:.1f}%)<extra></extra>"
-            ),
+    populations = []
+    if selected_department:
+        department_employees = employees.loc[
+            employees[DEPARTMENT_COLUMN].eq(selected_department)
+        ]
+        populations.append(
+            (
+                selected_department,
+                department_employees,
+                COLORS["affected_dark"],
+                COLORS["unaffected_dark"],
+                "phòng ban",
+            )
         )
+        populations.append(
+            (
+                "Toàn công ty",
+                employees,
+                COLORS["affected_light"],
+                COLORS["unaffected_light"],
+                "công ty",
+            )
+        )
+    else:
+        populations.append(
+            (
+                "Toàn công ty",
+                employees,
+                COLORS["affected"],
+                COLORS["unaffected"],
+                "",
+            )
+        )
+
+    for row_label, population, affected_color, unaffected_color, scope in populations:
+        total = len(population)
+        impacted_count = int(population["Impacted"].sum())
+        for count, label, color in (
+            (impacted_count, "Được tăng lương", affected_color),
+            (
+                total - impacted_count,
+                "Không thay đổi",
+                unaffected_color,
+            ),
+        ):
+            share = count / total * 100 if total else 0
+            trace_name = f"{label} · {scope}" if scope else label
+            fig.add_bar(
+                x=[share],
+                y=[row_label],
+                orientation="h",
+                name=trace_name,
+                marker_color=color,
+                customdata=[[count, share]],
+                text=[f"{count:,} ({share:.1f}%)" if share >= 14 else ""],
+                textposition="inside",
+                insidetextanchor="middle",
+                hovertemplate=(
+                    f"{trace_name}<br>%{{customdata[0]:,}} nhân viên"
+                    " (%{customdata[1]:.1f}%)<extra></extra>"
+                ),
+            )
+
+    row_order = (
+        ["Toàn công ty", selected_department]
+        if selected_department
+        else ["Toàn công ty"]
+    )
     fig.update_layout(
-        title="Tỷ lệ nhân sự bị ảnh hưởng",
         barmode="stack",
         xaxis={"range": [0, 100], "ticksuffix": "%", "title": None},
-        yaxis={"visible": False},
-        legend={"orientation": "h", "y": 1.25, "x": 0},
-        height=175,
-        margin={"l": 8, "r": 8, "t": 65, "b": 12},
+        yaxis={
+            "visible": bool(selected_department),
+            "categoryorder": "array",
+            "categoryarray": row_order,
+        },
+        showlegend=False,
+        height=140,
+        margin={"l": 125 if selected_department else 8, "r": 8, "t": 8, "b": 24},
     )
     return fig
 
 
+def render_impact_legend(selected_department: Optional[str]) -> None:
+    if selected_department:
+        items = (
+            (COLORS["affected_dark"], f"Được tăng · {selected_department}"),
+            (COLORS["unaffected_dark"], f"Không tăng · {selected_department}"),
+            (COLORS["affected_light"], "Được tăng · Toàn công ty"),
+            (COLORS["unaffected_light"], "Không tăng · Toàn công ty"),
+        )
+    else:
+        items = (
+            (COLORS["affected"], "Được tăng lương"),
+            (COLORS["unaffected"], "Không thay đổi"),
+        )
+    legend_items = "".join(
+        (
+            '<div class="impact-legend-item">'
+            f'<span class="impact-legend-swatch" style="background:{color}"></span>'
+            f"<span>{escape(label)}</span></div>"
+        )
+        for color, label in items
+    )
+    st.markdown(
+        f'<div class="impact-legend">{legend_items}</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def make_scatter_chart(
-    employees: pd.DataFrame, proposed_wage: float, required_service_years: int
+    employees: pd.DataFrame,
+    proposed_wage: float,
+    required_service_years: int,
+    selected_department: Optional[str],
 ) -> go.Figure:
     fig = go.Figure()
-    for impacted, label, color in (
-        (False, "No increase", COLORS["unaffected"]),
-        (True, "Receives increase", COLORS["affected"]),
-    ):
-        group = employees.loc[employees["Impacted"].eq(impacted)]
+    if selected_department:
+        selected = employees[DEPARTMENT_COLUMN].eq(selected_department)
+        groups = (
+            (
+                ~employees["Impacted"] & ~selected,
+                "Không tăng · phòng ban khác",
+                COLORS["unaffected_light"],
+            ),
+            (
+                employees["Impacted"] & ~selected,
+                "Được tăng · phòng ban khác",
+                COLORS["affected_light"],
+            ),
+            (
+                ~employees["Impacted"] & selected,
+                f"Không tăng · {selected_department}",
+                COLORS["unaffected_dark"],
+            ),
+            (
+                employees["Impacted"] & selected,
+                f"Được tăng · {selected_department}",
+                COLORS["affected_dark"],
+            ),
+        )
+    else:
+        groups = (
+            (~employees["Impacted"], "Không thay đổi", COLORS["unaffected"]),
+            (employees["Impacted"], "Được tăng lương", COLORS["affected"]),
+        )
+
+    for mask, label, color in groups:
+        group = employees.loc[mask]
         fig.add_trace(
             go.Scatter(
                 x=group[SERVICE_COLUMN],
                 y=group[RATE_COLUMN],
                 mode="markers",
-                name="Được tăng lương" if impacted else "Không thay đổi",
+                name=label,
                 marker={"color": color, "size": 7, "opacity": 0.72},
                 customdata=group[[DEPARTMENT_COLUMN, "Projected Rate"]],
                 hovertemplate=(
@@ -137,15 +252,28 @@ def make_scatter_chart(
 
 
 def make_department_chart(
-    impact_by_department: pd.DataFrame, metric: str, prefix: str = ""
+    impact_by_department: pd.DataFrame,
+    metric: str,
+    selected_department: Optional[str],
+    prefix: str = "",
 ) -> go.Figure:
     chart_data = impact_by_department.sort_values(metric, ascending=True)
+    colors = (
+        [
+            COLORS["affected_dark"]
+            if department == selected_department
+            else COLORS["affected_light"]
+            for department in chart_data[DEPARTMENT_COLUMN]
+        ]
+        if selected_department
+        else COLORS["affected"]
+    )
     fig = go.Figure(
         go.Bar(
             x=chart_data[metric],
             y=chart_data[DEPARTMENT_COLUMN],
             orientation="h",
-            marker_color=COLORS["affected"],
+            marker_color=colors,
             text=chart_data[metric].map(
                 lambda value: f"${value:,.0f}" if prefix == "$" else f"{value:,.0f}"
             ),
@@ -175,17 +303,45 @@ def make_distribution_chart(
     wage_bands: list[int],
     y_axis_max: int,
     y_axis_step: int,
+    selected_department: Optional[str],
 ) -> go.Figure:
-    chart_data = employees[[rate_column, "Impacted"]].copy()
+    chart_data = employees[
+        [rate_column, "Impacted", DEPARTMENT_COLUMN]
+    ].copy()
     chart_data["Wage band"] = chart_data[rate_column].astype(int)
 
     fig = go.Figure()
-    for impacted, label, color in (
-        (True, "Employees receiving increase", COLORS["affected"]),
-        (False, "Other employees", COLORS["unaffected"]),
-    ):
+    if selected_department:
+        groups = (
+            (
+                True,
+                True,
+                f"Được tăng · {selected_department}",
+                COLORS["affected_dark"],
+            ),
+            (True, False, "Được tăng · phòng ban khác", COLORS["affected_light"]),
+            (
+                False,
+                True,
+                f"Không tăng · {selected_department}",
+                COLORS["unaffected_dark"],
+            ),
+            (False, False, "Không tăng · phòng ban khác", COLORS["unaffected_light"]),
+        )
+    else:
+        groups = (
+            (True, None, "Được tăng lương", COLORS["affected"]),
+            (False, None, "Nhóm còn lại", COLORS["unaffected"]),
+        )
+
+    for impacted, in_selected_department, label, color in groups:
+        mask = chart_data["Impacted"].eq(impacted)
+        if in_selected_department is not None:
+            assert selected_department is not None
+            selected = chart_data[DEPARTMENT_COLUMN].eq(selected_department)
+            mask &= selected if in_selected_department else ~selected
         counts = (
-            chart_data.loc[chart_data["Impacted"].eq(impacted)]
+            chart_data.loc[mask]
             .groupby("Wage band")
             .size()
             .reindex(wage_bands, fill_value=0)
@@ -193,7 +349,7 @@ def make_distribution_chart(
         fig.add_bar(
             x=wage_bands,
             y=counts,
-            name="Được tăng lương" if impacted else "Nhóm còn lại",
+            name=label,
             marker_color=color,
             hovertemplate="$%{x}–$%{x}.99/giờ<br>%{y} nhân viên<extra></extra>",
         )
@@ -252,21 +408,48 @@ def main() -> None:
     st.markdown(
         """
         <style>
-        .stApp { background: #F5F3FA; color: #252741; }
+        .stApp { background: #F3F7FC; color: #243247; }
         [data-testid="stHeader"] { background: transparent; }
         [data-testid="stMetric"] {
             background: #FFFFFF; padding: 18px 20px; border-radius: 16px;
-            border: 1px solid #E6E2F0; border-top: 3px solid #6D4AFF;
-            box-shadow: 0 6px 20px #3438530D;
+            border: 1px solid #DBEAFE; border-top: 3px solid #2563EB;
+            box-shadow: 0 6px 20px #243B530D;
+            box-sizing: border-box; min-height: 205px;
+            display: flex; align-items: center;
         }
-        [data-testid="stMetricLabel"] { color: #666981; }
+        [data-testid="stMetric"] > div {
+            width: 100%; display: flex; flex-direction: column;
+            justify-content: center;
+        }
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricLabel"] > div,
+        [data-testid="stMetricLabel"] p {
+            color: #64748B; white-space: normal; overflow-wrap: anywhere;
+            line-height: 1.25;
+        }
         .hero {
-            background: linear-gradient(115deg, #26294B, #5942A6);
-            color: #FBFAFF; padding: 28px 32px; border-radius: 20px;
-            margin-bottom: 20px; box-shadow: 0 12px 30px #34385322;
+            background: linear-gradient(115deg, #123A70, #2563EB);
+            color: #F8FBFF; padding: 28px 32px; border-radius: 20px;
+            margin-bottom: 20px; box-shadow: 0 12px 30px #243B5322;
         }
-        .hero p { color: #E1DCF5; margin-bottom: 0; }
-        .assumption { color: #666981; font-size: 0.88rem; }
+        .hero p { color: #DBEAFE; margin-bottom: 0; }
+        .assumption { color: #64748B; font-size: 0.88rem; }
+        .impact-legend {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: center; column-gap: 12px; row-gap: 6px;
+            min-height: 52px; margin-bottom: 4px;
+            color: #475569; font-size: 0.78rem;
+        }
+        .impact-legend-item {
+            display: flex; align-items: center; gap: 7px; min-width: 0;
+        }
+        .impact-legend-item span:last-child {
+            white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+        }
+        .impact-legend-swatch {
+            display: inline-block; flex: 0 0 12px; width: 12px; height: 12px;
+            border-radius: 3px;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -275,6 +458,12 @@ def main() -> None:
     employees = load_employee_data()
     with st.sidebar:
         st.header("Thiết lập kịch bản")
+        department_options = ["Toàn công ty", *sorted(employees[DEPARTMENT_COLUMN].unique())]
+        department_selection = st.selectbox("Phòng ban", department_options)
+        selected_department = (
+            None if department_selection == "Toàn công ty" else department_selection
+        )
+        st.caption("Chọn phòng ban để làm nổi bật và so sánh với toàn công ty.")
         proposed_wage = st.slider(
             "Mức lương giờ đề xuất",
             min_value=10.0,
@@ -324,12 +513,16 @@ def main() -> None:
 
     left, right = st.columns(2)
     with left:
+        st.subheader("Tỷ lệ nhân sự bị ảnh hưởng")
+        render_impact_legend(selected_department)
         st.plotly_chart(
-            make_impact_share_chart(count_impacted, len(scenario)),
+            make_impact_share_chart(scenario, selected_department),
             use_container_width=True,
         )
         st.plotly_chart(
-            make_scatter_chart(scenario, proposed_wage, required_service),
+            make_scatter_chart(
+                scenario, proposed_wage, required_service, selected_department
+            ),
             use_container_width=True,
         )
     with right:
@@ -342,23 +535,42 @@ def main() -> None:
             )
             .sort_values("annual_increase", ascending=False)
         )
+        if selected_department:
+            selected_impact = impact_by_department.loc[
+                impact_by_department[DEPARTMENT_COLUMN].eq(selected_department)
+            ].iloc[0]
+            displayed_annual_cost = float(selected_impact["annual_increase"])
+            displayed_impacted_count = int(selected_impact["employees_impacted"])
+            metric_scope = f" · {selected_department}"
+        else:
+            displayed_annual_cost = annual_cost
+            displayed_impacted_count = count_impacted
+            metric_scope = ""
         cost_chart, headcount_chart = st.columns(2)
         with cost_chart:
-            st.metric("Chi phí tăng lương/năm", f"${annual_cost:,.0f}")
+            st.metric(
+                f"Chi phí tăng lương/năm{metric_scope}",
+                f"${displayed_annual_cost:,.0f}",
+            )
             st.plotly_chart(
                 make_department_chart(
                     impact_by_department,
                     "annual_increase",
+                    selected_department,
                     "$",
                 ),
                 use_container_width=True,
             )
         with headcount_chart:
-            st.metric("Nhân viên được tăng lương", f"{count_impacted:,}")
+            st.metric(
+                f"Nhân viên được tăng lương{metric_scope}",
+                f"{displayed_impacted_count:,}",
+            )
             st.plotly_chart(
                 make_department_chart(
                     impact_by_department,
                     "employees_impacted",
+                    selected_department,
                 ),
                 use_container_width=True,
             )
@@ -387,6 +599,7 @@ def main() -> None:
                 wage_bands,
                 distribution_y_max,
                 distribution_y_step,
+                selected_department,
             ),
             use_container_width=True,
         )
@@ -399,6 +612,7 @@ def main() -> None:
                 wage_bands,
                 distribution_y_max,
                 distribution_y_step,
+                selected_department,
             ),
             use_container_width=True,
         )

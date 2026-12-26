@@ -15,3 +15,9 @@ python -m streamlit run app.py
 mỗi năm ở thanh bên. Chi phí lương tăng được ước tính bằng phần tăng lương
 theo giờ nhân với số giờ làm mỗi năm; con số này chưa bao gồm phúc lợi, thuế
 hoặc tiền làm thêm giờ.
+
+Chọn một phòng ban ở bộ lọc để so sánh tỷ lệ nhân viên được tăng lương với
+toàn công ty. Các biểu đồ nhân viên và phân phối lương tiếp tục hiển thị toàn
+bộ dữ liệu, dùng màu đậm cho phòng ban được chọn và màu nhạt cho các phòng ban
+còn lại. KPI chi phí và số nhân viên được tăng lương hiển thị số liệu của
+phòng ban đang chọn.
