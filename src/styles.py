@@ -185,12 +185,73 @@ APP_CSS = """
 .st-key-card-impact,
 .st-key-card-department,
 .st-key-card-dist-current,
-.st-key-card-dist-projected {
+.st-key-card-dist-projected,
+.st-key-card-compare-empty,
+.st-key-card-compare-table,
+.st-key-card-compare-cost,
+.st-key-card-compare-headcount,
+.st-key-card-compare-dept,
+.st-key-card-compare-manage {
     background: #FFFFFF !important;
     border-color: #E2E8F0 !important;
     box-shadow:
         0 1px 2px rgba(15, 23, 42, 0.04),
         0 10px 28px -16px rgba(15, 23, 42, 0.10) !important;
+}
+
+.compare-empty-state {
+    padding: 4px 0 8px 0;
+}
+.compare-empty-state p {
+    margin: 0;
+    color: #475569;
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.saved-scenario-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px solid #EEF2F7;
+}
+.saved-scenario-swatch {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+}
+.saved-scenario-text {
+    min-width: 0;
+}
+.saved-scenario-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #0F172A;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+.saved-scenario-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1D4ED8;
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+.saved-scenario-meta {
+    color: #64748B;
+    font-size: 0.79rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
 }
 </style>
 """

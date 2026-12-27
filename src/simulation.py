@@ -7,6 +7,7 @@ from typing import Optional
 import pandas as pd
 
 from src.config import (
+    ALL_DEPARTMENTS_LABEL,
     ANNUAL_INCREASE_COLUMN,
     DEFAULT_HOURS_PER_YEAR,
     DEPARTMENT_COLUMN,
@@ -47,6 +48,16 @@ class DistributionAxis:
     wage_bands: list[int]
     y_axis_max: int
     y_axis_step: int
+
+
+@dataclass(frozen=True)
+class SavedScenario:
+    """Snapshot of a saved scenario configuration and its computed headline KPIs."""
+
+    id: str
+    name: str
+    config: ScenarioConfig
+    kpis: ScenarioKPIs
 
 
 def simulate_increase(
@@ -164,3 +175,142 @@ def compute_distribution_axis(scenario: pd.DataFrame) -> DistributionAxis:
         y_axis_max=y_axis_max,
         y_axis_step=y_axis_step,
     )
+
+
+def build_saved_scenario(
+    employees: pd.DataFrame,
+    config: ScenarioConfig,
+    name: str,
+    scenario_id: str,
+) -> SavedScenario:
+    """Evaluate a scenario configuration and package it as a SavedScenario."""
+    scenario = simulate_increase(
+        employees,
+        config.proposed_wage,
+        config.required_service_years,
+        config.hours_per_year,
+    )
+    impact_by_department = summarize_department_impact(scenario)
+    kpis = compute_kpis(
+        scenario,
+        impact_by_department,
+        config.selected_department,
+        config.hours_per_year,
+    )
+    return SavedScenario(
+        id=scenario_id,
+        name=name,
+        config=config,
+        kpis=kpis,
+    )
+
+
+def _format_signed_currency(delta: float) -> str:
+    """Format a currency delta with explicit +/- sign."""
+    rounded = round(delta)
+    if rounded > 0:
+        return f"+${rounded:,}"
+    if rounded < 0:
+        return f"-${abs(rounded):,}"
+    return "$0"
+
+
+def _format_signed_int(delta: int) -> str:
+    """Format an integer delta with explicit +/- sign."""
+    if delta > 0:
+        return f"+{delta:,}"
+    if delta < 0:
+        return f"-{abs(delta):,}"
+    return "0"
+
+
+def build_comparison_table(
+    saved_scenarios: list[SavedScenario],
+    baseline_id: Optional[str] = None,
+) -> pd.DataFrame:
+    """Build a summary comparison table across saved scenarios with baseline deltas."""
+    baseline = next(
+        (item for item in saved_scenarios if item.id == baseline_id),
+        saved_scenarios[0] if saved_scenarios else None,
+    )
+
+    rows: list[dict[str, object]] = []
+    for item in saved_scenarios:
+        is_baseline = baseline is not None and item.id == baseline.id
+        if baseline is None or is_baseline:
+            cost_delta_label = "Mốc"
+            headcount_delta_label = "Mốc"
+        else:
+            cost_delta_label = _format_signed_currency(
+                item.kpis.annual_cost - baseline.kpis.annual_cost
+            )
+            headcount_delta_label = _format_signed_int(
+                item.kpis.impacted_count - baseline.kpis.impacted_count
+            )
+
+        rows.append(
+            {
+                "name": f"{item.name} (Mốc)" if is_baseline and len(saved_scenarios) > 1 else item.name,
+                "scope": item.config.selected_department or ALL_DEPARTMENTS_LABEL,
+                "proposed_wage": item.config.proposed_wage,
+                "required_service_years": item.config.required_service_years,
+                "hours_per_year": item.config.hours_per_year,
+                "annual_cost": item.kpis.annual_cost,
+                "cost_delta": cost_delta_label,
+                "payroll_increase_pct": item.kpis.payroll_increase_pct,
+                "impacted_count": item.kpis.impacted_count,
+                "headcount_delta": headcount_delta_label,
+                "impacted_share": item.kpis.impacted_share,
+                "avg_increase_per_impacted": item.kpis.avg_increase_per_impacted,
+            }
+        )
+
+    return pd.DataFrame(rows)
+
+
+def build_department_comparison_data(
+    employees: pd.DataFrame,
+    saved_scenarios: list[SavedScenario],
+    metric: str,
+) -> tuple[list[str], dict[str, list[float]]]:
+    """Compute per-department impact across all saved scenarios for a given metric."""
+    all_departments = sorted(employees[DEPARTMENT_COLUMN].unique().tolist())
+    raw_by_scenario: dict[str, dict[str, float]] = {}
+
+    for item in saved_scenarios:
+        scenario = simulate_increase(
+            employees,
+            item.config.proposed_wage,
+            item.config.required_service_years,
+            item.config.hours_per_year,
+        )
+        summary = summarize_department_impact(scenario)
+        raw_by_scenario[item.id] = {
+            str(row[DEPARTMENT_COLUMN]): float(row[metric])
+            for _, row in summary.iterrows()
+        }
+
+    first_id = saved_scenarios[0].id if saved_scenarios else None
+    ordered_departments = sorted(
+        all_departments,
+        key=lambda dept: (
+            max(
+                (raw_by_scenario[item.id].get(dept, 0.0) for item in saved_scenarios),
+                default=0.0,
+            ),
+            raw_by_scenario[first_id].get(dept, 0.0) if first_id else 0.0,
+            dept,
+        ),
+        reverse=True,
+    )
+
+    values_by_scenario_id = {
+        item.id: [
+            round(raw_by_scenario[item.id].get(dept, 0.0), 2)
+            if metric == "annual_increase"
+            else int(round(raw_by_scenario[item.id].get(dept, 0.0)))
+            for dept in ordered_departments
+        ]
+        for item in saved_scenarios
+    }
+    return ordered_departments, values_by_scenario_id

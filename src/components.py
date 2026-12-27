@@ -10,7 +10,10 @@ from src.charts import (
     make_department_dual_chart,
     make_distribution_chart,
     make_impact_share_chart,
+    make_scenario_department_comparison_chart,
+    make_scenario_metric_comparison_chart,
     make_scatter_chart,
+    scenario_color,
 )
 from src.config import (
     ALL_DEPARTMENTS_LABEL,
@@ -32,8 +35,12 @@ from src.config import (
 )
 from src.simulation import (
     DistributionAxis,
+    SavedScenario,
     ScenarioConfig,
     ScenarioKPIs,
+    build_comparison_table,
+    build_department_comparison_data,
+    build_saved_scenario,
 )
 
 DASHBOARD_FRAGMENT_KEY = "dashboard"
@@ -41,6 +48,14 @@ DEPARTMENT_KEY = "selected_department_option"
 PROPOSED_WAGE_KEY = "proposed_wage"
 REQUIRED_SERVICE_KEY = "required_service_years"
 HOURS_PER_YEAR_KEY = "hours_per_year"
+SAVED_SCENARIOS_KEY = "saved_scenarios"
+SCENARIO_COUNTER_KEY = "saved_scenario_counter"
+SCENARIO_NAME_INPUT_KEY = "scenario_name_input"
+PENDING_LOAD_CONFIG_KEY = "_pending_load_config"
+PENDING_CLEAR_NAME_KEY = "_pending_clear_name_input"
+PENDING_TOAST_KEY = "_pending_toast"
+BASELINE_SCENARIO_KEY = "comparison_baseline_id"
+DEPT_COMPARE_METRIC_KEY = "comparison_dept_metric"
 
 
 def _rerun_dashboard() -> None:
@@ -54,6 +69,126 @@ def _reset_scenario() -> None:
     st.session_state[PROPOSED_WAGE_KEY] = DEFAULT_PROPOSED_WAGE
     st.session_state[REQUIRED_SERVICE_KEY] = DEFAULT_REQUIRED_SERVICE
     st.session_state[HOURS_PER_YEAR_KEY] = DEFAULT_HOURS_PER_YEAR
+
+
+def apply_pending_scenario_load() -> None:
+    """Apply any queued scenario load and show queued notifications before widgets render."""
+    pending_config: Optional[ScenarioConfig] = st.session_state.pop(
+        PENDING_LOAD_CONFIG_KEY, None
+    )
+    if pending_config is not None:
+        st.session_state[DEPARTMENT_KEY] = (
+            pending_config.selected_department or ALL_DEPARTMENTS_LABEL
+        )
+        st.session_state[PROPOSED_WAGE_KEY] = pending_config.proposed_wage
+        st.session_state[REQUIRED_SERVICE_KEY] = (
+            pending_config.required_service_years
+        )
+        st.session_state[HOURS_PER_YEAR_KEY] = pending_config.hours_per_year
+
+    if st.session_state.pop(PENDING_CLEAR_NAME_KEY, False):
+        st.session_state[SCENARIO_NAME_INPUT_KEY] = ""
+
+    pending_toast = st.session_state.pop(PENDING_TOAST_KEY, None)
+    if pending_toast is not None:
+        message, icon = pending_toast
+        st.toast(message, icon=icon)
+
+
+def _default_scenario_name(counter: int, config: ScenarioConfig) -> str:
+    """Generate a concise descriptive default name for a saved scenario."""
+    if config.selected_department:
+        return (
+            f"Kịch bản {counter} ({config.selected_department} · "
+            f"${config.proposed_wage:.2f})"
+        )
+    return (
+        f"Kịch bản {counter} (${config.proposed_wage:.2f} · "
+        f"≥{config.required_service_years} năm)"
+    )
+
+
+def _save_current_scenario(
+    employees: pd.DataFrame,
+    *,
+    from_callback: bool = True,
+) -> None:
+    """Save the active scenario configuration into session state."""
+    config = get_scenario_config()
+    saved: list[SavedScenario] = st.session_state.setdefault(
+        SAVED_SCENARIOS_KEY, []
+    )
+    existing = next((item for item in saved if item.config == config), None)
+    if existing is not None:
+        message = f'Cấu hình này đã được lưu trong "{existing.name}".'
+        if from_callback:
+            st.toast(message, icon=":material/info:")
+        else:
+            st.session_state[PENDING_TOAST_KEY] = (message, ":material/info:")
+        return
+
+    counter = int(st.session_state.get(SCENARIO_COUNTER_KEY, 0)) + 1
+    st.session_state[SCENARIO_COUNTER_KEY] = counter
+
+    raw_name = str(st.session_state.get(SCENARIO_NAME_INPUT_KEY, "")).strip()
+    name = raw_name or _default_scenario_name(counter, config)
+
+    saved.append(
+        build_saved_scenario(
+            employees=employees,
+            config=config,
+            name=name,
+            scenario_id=f"scn-{counter}",
+        )
+    )
+    toast_msg = f'Đã lưu "{name}" vào tab So sánh kịch bản.'
+    if from_callback:
+        st.session_state[SCENARIO_NAME_INPUT_KEY] = ""
+        st.toast(toast_msg, icon=":material/check_circle:")
+    else:
+        st.session_state[PENDING_CLEAR_NAME_KEY] = True
+        st.session_state[PENDING_TOAST_KEY] = (
+            toast_msg,
+            ":material/check_circle:",
+        )
+
+
+def _queue_load_scenario(item: SavedScenario) -> None:
+    """Queue a saved scenario to be restored into sidebar widgets on next full rerun."""
+    st.session_state[PENDING_LOAD_CONFIG_KEY] = item.config
+    st.session_state[PENDING_TOAST_KEY] = (
+        f'Đã nạp lại "{item.name}" lên thanh bên.',
+        ":material/upload:",
+    )
+    st.rerun()
+
+
+def _delete_scenario(scenario_id: str) -> None:
+    """Remove a single saved scenario and trigger a full rerun to sync sidebar count."""
+    saved: list[SavedScenario] = st.session_state.get(SAVED_SCENARIOS_KEY, [])
+    removed = next((item for item in saved if item.id == scenario_id), None)
+    st.session_state[SAVED_SCENARIOS_KEY] = [
+        item for item in saved if item.id != scenario_id
+    ]
+    if st.session_state.get(BASELINE_SCENARIO_KEY) == scenario_id:
+        st.session_state.pop(BASELINE_SCENARIO_KEY, None)
+    if removed is not None:
+        st.session_state[PENDING_TOAST_KEY] = (
+            f'Đã xóa "{removed.name}".',
+            ":material/delete:",
+        )
+    st.rerun()
+
+
+def _clear_all_scenarios() -> None:
+    """Remove all saved scenarios from session state and trigger a full rerun."""
+    st.session_state[SAVED_SCENARIOS_KEY] = []
+    st.session_state.pop(BASELINE_SCENARIO_KEY, None)
+    st.session_state[PENDING_TOAST_KEY] = (
+        "Đã xóa toàn bộ kịch bản đã lưu.",
+        ":material/delete_sweep:",
+    )
+    st.rerun()
 
 
 def render_sidebar(employees: pd.DataFrame) -> None:
@@ -112,6 +247,32 @@ def render_sidebar(employees: pd.DataFrame) -> None:
         st.caption(
             "Chỉ tăng lương cho nhân viên đang có mức lương thấp hơn mức đề xuất và đáp ứng thâm niên tối thiểu."
         )
+
+        st.divider()
+        st.subheader("Lưu để so sánh", icon=":material/bookmark_add:")
+        st.text_input(
+            "Tên kịch bản (tùy chọn)",
+            placeholder="VD: Phương án cơ sở $15",
+            key=SCENARIO_NAME_INPUT_KEY,
+        )
+        st.button(
+            "Lưu kịch bản hiện tại",
+            icon=":material/bookmark_add:",
+            type="primary",
+            width="stretch",
+            key="save-scenario-btn",
+            on_click=_save_current_scenario,
+            args=(employees,),
+        )
+        saved_count = len(st.session_state.get(SAVED_SCENARIOS_KEY, []))
+        if saved_count > 0:
+            st.caption(
+                f"Đã lưu **{saved_count}** kịch bản trong phiên này. Mở tab **So sánh kịch bản** để đối chiếu."
+            )
+        else:
+            st.caption(
+                "Lưu các cấu hình khác nhau để đối chiếu ở tab **So sánh kịch bản**."
+            )
 
 
 def get_scenario_config() -> ScenarioConfig:
@@ -470,3 +631,263 @@ def render_department_detail_table(impact_by_department: pd.DataFrame) -> None:
                 width="stretch",
                 alt="Bảng chi tiết chi phí tăng lương, số nhân viên bị ảnh hưởng và tỷ trọng ngân sách theo phòng ban",
             )
+
+
+def render_comparison_tab(employees: pd.DataFrame) -> None:
+    """Render the saved scenarios comparison tab with table, charts, and management."""
+    saved_scenarios: list[SavedScenario] = st.session_state.get(
+        SAVED_SCENARIOS_KEY, []
+    )
+
+    if not saved_scenarios:
+        with st.card(
+            "Chưa có kịch bản nào được lưu",
+            icon=":material/compare_arrows:",
+            caption="Lưu các cấu hình khác nhau để so sánh trực tiếp chi phí, nhân sự và tác động theo phòng ban.",
+            key="card-compare-empty",
+            elevated=True,
+            border=True,
+        ):
+            st.html(
+                """
+                <div class="compare-empty-state">
+                  <p>Điều chỉnh mức lương giờ đề xuất, thâm niên tối thiểu hoặc phòng ban ở thanh bên,
+                  sau đó nhấn <strong>Lưu kịch bản hiện tại</strong> để thêm vào danh sách so sánh.</p>
+                </div>
+                """
+            )
+            if st.button(
+                "Lưu kịch bản hiện tại ngay",
+                icon=":material/bookmark_add:",
+                type="primary",
+                key="empty-save-current-btn",
+            ):
+                _save_current_scenario(employees, from_callback=False)
+                st.rerun()
+        return
+
+    scenario_ids = [item.id for item in saved_scenarios]
+    scenario_name_by_id = {item.id: item.name for item in saved_scenarios}
+    if st.session_state.get(BASELINE_SCENARIO_KEY) not in scenario_ids:
+        st.session_state[BASELINE_SCENARIO_KEY] = scenario_ids[0]
+
+    unique_scopes = {
+        item.config.selected_department or ALL_DEPARTMENTS_LABEL
+        for item in saved_scenarios
+    }
+
+    with st.card(
+        "Bảng so sánh kịch bản",
+        icon=":material/compare_arrows:",
+        caption=f"Đang đối chiếu {len(saved_scenarios)} kịch bản đã lưu trong phiên hiện tại",
+        key="card-compare-table",
+        elevated=True,
+        border=True,
+    ):
+        baseline_col, info_col = st.columns([2, 3], vertical_alignment="bottom")
+        with baseline_col:
+            baseline_id = st.selectbox(
+                "Kịch bản mốc (tính chênh lệch)",
+                options=scenario_ids,
+                format_func=lambda sid: scenario_name_by_id[sid],
+                key=BASELINE_SCENARIO_KEY,
+                disabled=len(saved_scenarios) < 2,
+            )
+        with info_col:
+            if len(unique_scopes) > 1:
+                st.caption(
+                    "Lưu ý: Các kịch bản đang có phạm vi phòng ban khác nhau. "
+                    "Hãy đối chiếu cùng cột **Phạm vi** khi đọc tổng chi phí và số nhân sự."
+                )
+            elif len(saved_scenarios) == 1:
+                st.caption(
+                    "Điều chỉnh tham số ở thanh bên rồi lưu thêm ít nhất 1 kịch bản nữa để xem chênh lệch so với mốc."
+                )
+
+        comparison_df = build_comparison_table(saved_scenarios, baseline_id)
+        st.dataframe(
+            comparison_df,
+            column_config={
+                "name": st.column_config.TextColumn("Kịch bản", width="medium"),
+                "scope": st.column_config.TextColumn("Phạm vi", width="small"),
+                "proposed_wage": st.column_config.NumberColumn(
+                    "Lương đề xuất", format="$%.2f"
+                ),
+                "required_service_years": st.column_config.NumberColumn(
+                    "Thâm niên tối thiểu", format="%d năm"
+                ),
+                "hours_per_year": st.column_config.NumberColumn(
+                    "Giờ / năm", format="%,d"
+                ),
+                "annual_cost": st.column_config.NumberColumn(
+                    "Chi phí tăng / năm", format="$%,.0f"
+                ),
+                "cost_delta": st.column_config.TextColumn("Chênh lệch chi phí"),
+                "payroll_increase_pct": st.column_config.NumberColumn(
+                    "Tăng quỹ lương", format="+%.1f%%"
+                ),
+                "impacted_count": st.column_config.NumberColumn(
+                    "Nhân viên được tăng", format="%,d"
+                ),
+                "headcount_delta": st.column_config.TextColumn(
+                    "Chênh lệch nhân viên"
+                ),
+                "impacted_share": st.column_config.ProgressColumn(
+                    "Tỷ lệ bị ảnh hưởng",
+                    min_value=0.0,
+                    max_value=100.0,
+                    format="%.1f%%",
+                ),
+                "avg_increase_per_impacted": st.column_config.NumberColumn(
+                    "Tăng TB / NV", format="$%,.0f"
+                ),
+            },
+            hide_index=True,
+            width="stretch",
+            alt="Bảng tổng hợp so sánh các kịch bản tăng lương đã lưu",
+        )
+
+    cost_col, headcount_col = st.columns(2, gap="medium")
+    with cost_col.card(
+        "So sánh chi phí tăng lương / năm",
+        icon=":material/payments:",
+        caption="Tổng ngân sách phát sinh theo phạm vi của từng kịch bản",
+        key="card-compare-cost",
+        elevated=True,
+        border=True,
+    ):
+        st.echarts_chart(
+            make_scenario_metric_comparison_chart(
+                saved_scenarios, "annual_cost", baseline_id
+            ),
+            width="stretch",
+            height=330,
+            key="compare-cost-chart",
+            alt="Biểu đồ cột so sánh chi phí tăng lương hằng năm giữa các kịch bản",
+        )
+
+    with headcount_col.card(
+        "So sánh nhân sự được tăng lương",
+        icon=":material/groups:",
+        caption="Số lượng nhân viên đủ điều kiện tăng lương ở từng kịch bản",
+        key="card-compare-headcount",
+        elevated=True,
+        border=True,
+    ):
+        st.echarts_chart(
+            make_scenario_metric_comparison_chart(
+                saved_scenarios, "impacted_count", baseline_id
+            ),
+            width="stretch",
+            height=330,
+            key="compare-headcount-chart",
+            alt="Biểu đồ cột so sánh số nhân viên được tăng lương giữa các kịch bản",
+        )
+
+    with st.card(
+        "So sánh chi tiết theo phòng ban",
+        icon=":material/apartment:",
+        caption="Đối chiếu từng phòng ban trên toàn công ty theo tham số lương, thâm niên và số giờ của mỗi kịch bản",
+        key="card-compare-dept",
+        elevated=True,
+        border=True,
+    ):
+        metric_options = {
+            "annual_increase": "Chi phí tăng / năm ($)",
+            "employees_impacted": "Nhân viên được tăng",
+        }
+        selected_metric = st.radio(
+            "Chỉ số so sánh theo phòng ban",
+            options=list(metric_options.keys()),
+            format_func=lambda key: metric_options[key],
+            horizontal=True,
+            label_visibility="collapsed",
+            key=DEPT_COMPARE_METRIC_KEY,
+        )
+        departments, values_by_scenario_id = build_department_comparison_data(
+            employees, saved_scenarios, selected_metric
+        )
+        dept_chart_height = min(
+            780, max(500, len(departments) * (24 + len(saved_scenarios) * 7))
+        )
+        st.echarts_chart(
+            make_scenario_department_comparison_chart(
+                departments,
+                values_by_scenario_id,
+                saved_scenarios,
+                selected_metric,
+            ),
+            width="stretch",
+            height=dept_chart_height,
+            key="compare-department-chart",
+            alt="Biểu đồ cột nhóm so sánh tác động giữa các kịch bản theo từng phòng ban",
+        )
+
+    with st.card(
+        "Quản lý kịch bản đã lưu",
+        icon=":material/bookmarks:",
+        caption="Nạp lại tham số lên thanh bên để tinh chỉnh tiếp hoặc xóa các kịch bản không còn cần thiết",
+        key="card-compare-manage",
+        elevated=True,
+        border=True,
+    ):
+        header_col, clear_col = st.columns([4, 1], vertical_alignment="center")
+        with header_col:
+            st.caption(
+                f"Hiện có **{len(saved_scenarios)}** kịch bản được lưu trong phiên làm việc."
+            )
+        with clear_col:
+            if st.button(
+                "Xóa tất cả",
+                icon=":material/delete_sweep:",
+                width="stretch",
+                key="clear-all-scenarios-btn",
+            ):
+                _clear_all_scenarios()
+
+        for idx, item in enumerate(saved_scenarios):
+            color = scenario_color(idx)
+            scope = escape(item.config.selected_department or ALL_DEPARTMENTS_LABEL)
+            is_baseline = item.id == baseline_id and len(saved_scenarios) > 1
+            badge_html = (
+                '<span class="saved-scenario-badge">Mốc</span>'
+                if is_baseline
+                else ""
+            )
+            info_c, load_c, del_c = st.columns(
+                [5, 2, 1], vertical_alignment="center"
+            )
+            with info_c:
+                st.html(
+                    f"""
+                    <div class="saved-scenario-row">
+                      <span class="saved-scenario-swatch" style="background:{color}"></span>
+                      <div class="saved-scenario-text">
+                        <div class="saved-scenario-title">
+                          {escape(item.name)}{badge_html}
+                        </div>
+                        <div class="saved-scenario-meta">
+                          {scope} · Sàn ${item.config.proposed_wage:.2f}/giờ ·
+                          Thâm niên ≥ {item.config.required_service_years} năm ·
+                          {item.config.hours_per_year:,} giờ/năm
+                        </div>
+                      </div>
+                    </div>
+                    """
+                )
+            with load_c:
+                if st.button(
+                    "Nạp lại thanh bên",
+                    icon=":material/upload:",
+                    width="stretch",
+                    key=f"load-scenario-{item.id}",
+                ):
+                    _queue_load_scenario(item)
+            with del_c:
+                if st.button(
+                    "Xóa",
+                    icon=":material/delete_outline:",
+                    width="stretch",
+                    key=f"delete-scenario-{item.id}",
+                ):
+                    _delete_scenario(item.id)

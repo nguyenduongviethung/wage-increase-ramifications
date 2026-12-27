@@ -1,5 +1,6 @@
 """Apache ECharts option builders for the wage increase simulation dashboard."""
 
+from html import escape
 from math import ceil, exp, pi
 from typing import Any, Optional
 
@@ -12,8 +13,10 @@ from src.config import (
     IMPACTED_COLUMN,
     PROJECTED_RATE_COLUMN,
     RATE_COLUMN,
+    SCENARIO_PALETTE,
     SERVICE_COLUMN,
 )
+from src.simulation import SavedScenario
 
 ANIMATION_UPDATE_MS = 320
 LEFT_COLUMN_GRID_LEFT = 54
@@ -948,6 +951,263 @@ def make_distribution_chart(
             "min": 0,
             "max": y_axis_max,
             "interval": y_axis_step,
+        },
+        "series": series,
+    }
+
+
+def scenario_color(index: int) -> str:
+    """Return a consistent categorical color for a saved scenario index."""
+    return SCENARIO_PALETTE[index % len(SCENARIO_PALETTE)]
+
+
+def make_scenario_metric_comparison_chart(
+    saved_scenarios: list[SavedScenario],
+    metric: str,
+    baseline_id: Optional[str] = None,
+) -> dict[str, Any]:
+    """Build vertical column chart comparing headline cost or headcount across scenarios."""
+    is_cost = metric == "annual_cost"
+    baseline = next(
+        (item for item in saved_scenarios if item.id == baseline_id),
+        saved_scenarios[0] if saved_scenarios else None,
+    )
+
+    labels: list[str] = []
+    bar_items: list[dict[str, Any]] = []
+    values: list[float] = []
+
+    for idx, item in enumerate(saved_scenarios):
+        color = scenario_color(idx)
+        scope = item.config.selected_department or ALL_DEPARTMENTS_LABEL
+        val = (
+            round(float(item.kpis.annual_cost), 2)
+            if is_cost
+            else int(item.kpis.impacted_count)
+        )
+        values.append(float(val))
+        labels.append(item.name)
+
+        is_baseline = baseline is not None and item.id == baseline.id
+        if baseline is None or is_baseline:
+            delta_line = "Kịch bản mốc" if len(saved_scenarios) > 1 else ""
+        elif is_cost:
+            diff = item.kpis.annual_cost - baseline.kpis.annual_cost
+            sign = "+" if diff > 0 else "-" if diff < 0 else ""
+            delta_line = f"So với mốc: <b>{sign}${abs(round(diff)):,}</b>"
+        else:
+            diff_int = item.kpis.impacted_count - baseline.kpis.impacted_count
+            sign = "+" if diff_int > 0 else "-" if diff_int < 0 else ""
+            delta_line = f"So với mốc: <b>{sign}{abs(diff_int):,} nhân viên</b>"
+
+        metric_line = (
+            f"Chi phí tăng / năm: <b>${item.kpis.annual_cost:,.0f}</b> "
+            f"(+{item.kpis.payroll_increase_pct:.1f}% quỹ lương)"
+            if is_cost
+            else f"Nhân viên được tăng: <b>{item.kpis.impacted_count:,} / "
+            f"{item.kpis.total_employees:,}</b> ({item.kpis.impacted_share:.1f}%)"
+        )
+        tooltip_lines = [
+            f"<b>{escape(item.name)}</b>",
+            f"Phạm vi: {escape(scope)} · Sàn ${item.config.proposed_wage:.2f} · "
+            f"≥ {item.config.required_service_years} năm",
+            metric_line,
+        ]
+        if delta_line:
+            tooltip_lines.append(delta_line)
+
+        bar_items.append(
+            {
+                "value": val,
+                "itemStyle": {
+                    "color": color,
+                    "borderRadius": [6, 6, 0, 0],
+                },
+                "tooltip": {"formatter": "<br/>".join(tooltip_lines)},
+            }
+        )
+
+    max_value = max(values, default=0.0)
+    series_entry: dict[str, Any] = {
+        "name": "Chi phí tăng / năm" if is_cost else "Nhân viên được tăng",
+        "type": "bar",
+        "barMaxWidth": 52,
+        "barMinHeight": 2,
+        "data": bar_items,
+        "label": {
+            "show": True,
+            "position": "top",
+            "distance": 6,
+            "formatter": "$%,.0f" if is_cost else "%,d",
+            "color": TEXT_PRIMARY,
+            "fontSize": 11.5,
+            "fontWeight": 600,
+            "fontFamily": FONT_FAMILY,
+        },
+    }
+
+    if baseline is not None and len(saved_scenarios) >= 2:
+        baseline_val = (
+            round(float(baseline.kpis.annual_cost), 2)
+            if is_cost
+            else int(baseline.kpis.impacted_count)
+        )
+        series_entry["markLine"] = {
+            "silent": True,
+            "symbol": ["none", "none"],
+            "lineStyle": {
+                "color": TEXT_MUTED,
+                "type": "dashed",
+                "width": 1.25,
+            },
+            "label": {
+                "formatter": "Mốc",
+                "position": "insideEndTop",
+                "color": TEXT_MUTED,
+                "fontSize": 10.5,
+                "fontWeight": 600,
+                "fontFamily": FONT_FAMILY,
+            },
+            "data": [{"yAxis": baseline_val}],
+        }
+
+    many_scenarios = len(saved_scenarios) > 5
+
+    return {
+        "textStyle": {"fontFamily": FONT_FAMILY},
+        "animationDuration": ANIMATION_UPDATE_MS,
+        "animationDurationUpdate": ANIMATION_UPDATE_MS,
+        "tooltip": {
+            **TOOLTIP_CHROME,
+            "trigger": "item",
+        },
+        "grid": {
+            "left": 68 if is_cost else 48,
+            "right": 20,
+            "top": 34,
+            "bottom": 58 if many_scenarios else 46,
+            "containLabel": False,
+        },
+        "xAxis": {
+            "type": "category",
+            "data": labels,
+            "axisLine": {"lineStyle": {"color": AXIS_LINE}},
+            "axisTick": {"show": False},
+            "axisLabel": {
+                "interval": 0,
+                "color": TEXT_SECONDARY,
+                "fontSize": 11,
+                "width": 96 if many_scenarios else 112,
+                "overflow": "truncate",
+                "ellipsis": "…",
+                "rotate": 18 if many_scenarios else 0,
+                "fontFamily": FONT_FAMILY,
+            },
+        },
+        "yAxis": {
+            "type": "value",
+            "min": 0,
+            "max": ceil(max_value * 1.18) if max_value > 0 else 10,
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
+            "splitLine": {"lineStyle": {"color": GRID_LINE, "type": "dashed"}},
+            "axisLabel": {
+                "formatter": "${value}" if is_cost else "{value}",
+                "color": TEXT_MUTED,
+                "fontSize": 11,
+            },
+        },
+        "series": [series_entry],
+    }
+
+
+def make_scenario_department_comparison_chart(
+    departments: list[str],
+    values_by_scenario_id: dict[str, list[float]],
+    saved_scenarios: list[SavedScenario],
+    metric: str,
+) -> dict[str, Any]:
+    """Build grouped horizontal bar chart comparing departments across saved scenarios."""
+    is_cost = metric == "annual_increase"
+    scenario_count = max(1, len(saved_scenarios))
+    bar_max_width = max(6, min(14, int(28 / scenario_count)))
+
+    series: list[dict[str, Any]] = []
+    for idx, item in enumerate(saved_scenarios):
+        color = scenario_color(idx)
+        series.append(
+            {
+                "name": item.name,
+                "type": "bar",
+                "data": values_by_scenario_id.get(item.id, []),
+                "barMaxWidth": bar_max_width,
+                "barGap": "14%",
+                "itemStyle": {
+                    "color": color,
+                    "borderRadius": [0, 4, 4, 0],
+                },
+                "emphasis": {"focus": "series"},
+            }
+        )
+
+    return {
+        "textStyle": {"fontFamily": FONT_FAMILY},
+        "animationDuration": ANIMATION_UPDATE_MS,
+        "animationDurationUpdate": ANIMATION_UPDATE_MS,
+        "legend": {
+            "type": "scroll",
+            "top": 0,
+            "left": 0,
+            "icon": "circle",
+            "itemWidth": 9,
+            "itemHeight": 9,
+            "itemGap": 14,
+            "textStyle": {
+                "fontSize": 11.5,
+                "color": TEXT_SECONDARY,
+                "fontFamily": FONT_FAMILY,
+            },
+        },
+        "tooltip": {
+            **TOOLTIP_CHROME,
+            "trigger": "axis",
+            "axisPointer": {
+                "type": "shadow",
+                "shadowStyle": {"color": "rgba(37, 99, 235, 0.05)"},
+            },
+            "valueFormatter": "$%,.0f" if is_cost else "%,d nhân viên",
+        },
+        "grid": {
+            "left": 12,
+            "right": 28,
+            "top": 42,
+            "bottom": 28,
+            "containLabel": True,
+        },
+        "xAxis": {
+            "type": "value",
+            "min": 0,
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
+            "splitLine": {"lineStyle": {"color": GRID_LINE, "type": "dashed"}},
+            "axisLabel": {
+                "formatter": "${value}" if is_cost else "{value}",
+                "color": TEXT_MUTED,
+                "fontSize": 11,
+            },
+        },
+        "yAxis": {
+            "type": "category",
+            "inverse": True,
+            "data": departments,
+            "axisLine": {"lineStyle": {"color": AXIS_LINE}},
+            "axisTick": {"show": False},
+            "axisLabel": {
+                "color": TEXT_SECONDARY,
+                "fontSize": 12,
+                "fontWeight": 500,
+                "fontFamily": FONT_FAMILY,
+            },
         },
         "series": series,
     }

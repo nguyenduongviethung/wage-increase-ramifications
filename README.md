@@ -10,7 +10,7 @@ Tạo và kích hoạt môi trường Conda `wir`, sau đó cài đặt các th�
 và chạy ứng dụng:
 
 ```powershell
-conda create -n wir python=3.10 -y
+conda create -n wir python=3.12 -y
 conda activate wir
 python -m pip install -r requirements.txt
 python -m streamlit run app.py

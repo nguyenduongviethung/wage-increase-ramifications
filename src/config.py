@@ -43,3 +43,14 @@ COLORS: dict[str, str] = {
     "accent": "#EA580C",
     "zone_fill": "rgba(37, 99, 235, 0.055)",
 }
+
+SCENARIO_PALETTE: tuple[str, ...] = (
+    "#2563EB",
+    "#0F766E",
+    "#EA580C",
+    "#6366F1",
+    "#0284C7",
+    "#D97706",
+    "#DC2626",
+    "#64748B",
+)
