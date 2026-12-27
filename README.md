@@ -6,7 +6,12 @@ liệu trong `data/wage_data.csv` với giao diện tương tác được thiế
 
 ## Chạy ứng dụng
 
+Tạo và kích hoạt môi trường Conda `wir`, sau đó cài đặt các thư viện cần thiết
+và chạy ứng dụng:
+
 ```powershell
+conda create -n wir python=3.10 -y
+conda activate wir
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
