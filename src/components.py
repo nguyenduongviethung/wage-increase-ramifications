@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from src.charts import (
-    make_department_chart,
+    make_department_dual_chart,
     make_distribution_chart,
     make_impact_share_chart,
     make_scatter_chart,
@@ -48,10 +48,19 @@ def _rerun_dashboard() -> None:
     st.rerun(DASHBOARD_FRAGMENT_KEY)
 
 
+def _reset_scenario() -> None:
+    """Reset all scenario controls to default values and trigger a full rerun."""
+    st.session_state[DEPARTMENT_KEY] = ALL_DEPARTMENTS_LABEL
+    st.session_state[PROPOSED_WAGE_KEY] = DEFAULT_PROPOSED_WAGE
+    st.session_state[REQUIRED_SERVICE_KEY] = DEFAULT_REQUIRED_SERVICE
+    st.session_state[HOURS_PER_YEAR_KEY] = DEFAULT_HOURS_PER_YEAR
+
+
 def render_sidebar(employees: pd.DataFrame) -> None:
     """Render scenario controls in the sidebar that target the dashboard fragment."""
     with st.sidebar:
-        st.header("Thiết lập kịch bản")
+        st.subheader("Thiết lập kịch bản", icon=":material/tune:")
+        st.caption("Điều chỉnh tham số để ước tính tác động ngân sách theo thời gian thực.")
         department_options = [
             ALL_DEPARTMENTS_LABEL,
             *sorted(employees[DEPARTMENT_COLUMN].unique()),
@@ -92,8 +101,16 @@ def render_sidebar(employees: pd.DataFrame) -> None:
             key=HOURS_PER_YEAR_KEY,
             on_change=_rerun_dashboard,
         )
+        st.space("small")
+        st.button(
+            "Đặt lại mặc định",
+            icon=":material/restart_alt:",
+            width="stretch",
+            key="reset-scenario-btn",
+            on_click=_reset_scenario,
+        )
         st.caption(
-            "Chỉ tăng lương cho nhân viên đang có mức lương thấp hơn mức đề xuất."
+            "Chỉ tăng lương cho nhân viên đang có mức lương thấp hơn mức đề xuất và đáp ứng thâm niên tối thiểu."
         )
 
 
@@ -122,24 +139,33 @@ def get_scenario_config() -> ScenarioConfig:
 
 
 def render_hero() -> None:
-    """Render static hero banner once outside the dynamic fragment."""
-    st.markdown(
+    """Render static executive header banner once outside the dynamic fragment."""
+    st.html(
         """
-        <div class="hero">
+        <div class="exec-hero">
+          <div class="exec-hero-eyebrow">
+            <span class="exec-hero-dot"></span>
+            <span>Mô phỏng chính sách lương · What-if analysis</span>
+          </div>
           <h1>Mô phỏng kịch bản tăng lương</h1>
-          <p>Ước tính tác động của mức lương giờ đề xuất lên nhân sự và ngân sách.</p>
+          <p>Ước tính tác động của mức lương giờ tối thiểu đề xuất lên quy mô nhân sự và ngân sách thường niên.</p>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
-def render_assumption(hours_per_year: int, employee_count: int) -> None:
-    """Render scenario assumption summary."""
-    st.markdown(
-        f'<p class="assumption">Ước tính dùng {hours_per_year:,} giờ làm có lương mỗi nhân viên / năm. '
-        f"Dữ liệu phân tích gồm {employee_count:,} nhân viên.</p>",
-        unsafe_allow_html=True,
+def render_assumption(config: ScenarioConfig, employee_count: int) -> None:
+    """Render live scenario summary pill strip."""
+    scope_label = escape(config.selected_department or ALL_DEPARTMENTS_LABEL)
+    st.html(
+        f"""
+        <div class="scenario-strip">
+          <span class="scenario-pill scenario-pill--accent">Phạm vi: <strong>{scope_label}</strong></span>
+          <span class="scenario-pill">Mức sàn đề xuất: <strong>${config.proposed_wage:.2f}/giờ</strong></span>
+          <span class="scenario-pill">Thâm niên: <strong>≥ {config.required_service_years} năm</strong></span>
+          <span class="scenario-meta">{config.hours_per_year:,} giờ/năm · {employee_count:,} nhân viên</span>
+        </div>
+        """
     )
 
 
@@ -165,101 +191,128 @@ def render_impact_legend(selected_department: Optional[str]) -> None:
         )
         for color, label in items
     )
-    st.markdown(
-        f'<div class="impact-legend">{legend_items}</div>',
-        unsafe_allow_html=True,
-    )
+    st.html(f'<div class="impact-legend">{legend_items}</div>')
 
 
 def render_impact_section(
     scenario: pd.DataFrame, config: ScenarioConfig
 ) -> None:
-    """Render the impact share and wage-vs-service scatter charts."""
-    st.subheader("Tỷ lệ nhân sự bị ảnh hưởng")
-    render_impact_legend(config.selected_department)
+    """Render the impact share and wage-vs-service scatter charts inside an elevated card."""
     scope_label = config.selected_department or ALL_DEPARTMENTS_LABEL
-    st.echarts_chart(
-        make_impact_share_chart(scenario, config.selected_department),
-        width="stretch",
-        height=140,
-        key="impact-share-chart",
-        alt=f"Tỷ lệ nhân sự được tăng lương cho {scope_label}",
+    caption = (
+        f"So sánh {config.selected_department} với toàn công ty · ngưỡng ${config.proposed_wage:.2f}/giờ & ≥ {config.required_service_years} năm"
+        if config.selected_department
+        else f"Toàn công ty · ngưỡng ${config.proposed_wage:.2f}/giờ & thâm niên ≥ {config.required_service_years} năm"
     )
-    st.echarts_chart(
-        make_scatter_chart(
-            scenario,
-            config.proposed_wage,
-            config.required_service_years,
-            config.selected_department,
-        ),
-        width="stretch",
-        height=440,
-        key="impact-scatter-chart",
-        alt=(
-            f"Phân bố mức lương giờ theo thâm niên với mức sàn "
-            f"${config.proposed_wage:.2f} và tối thiểu {config.required_service_years} năm"
-        ),
+    with st.card(
+        "Tỷ lệ nhân sự bị ảnh hưởng",
+        icon=":material/donut_large:",
+        caption=caption,
+        help="Thanh trên thể hiện tỷ lệ nhân sự đủ điều kiện tăng lương; biểu đồ phân tán bên dưới định vị từng nhân viên theo mức lương hiện tại và thâm niên.",
+        key="card-impact",
+        elevated=True,
+        border=True,
+    ):
+        render_impact_legend(config.selected_department)
+        st.echarts_chart(
+            make_impact_share_chart(scenario, config.selected_department),
+            width="stretch",
+            height=132,
+            key="impact-share-chart",
+            alt=f"Tỷ lệ nhân sự được tăng lương cho {scope_label}",
+        )
+        st.html('<div class="card-divider"></div>')
+        st.echarts_chart(
+            make_scatter_chart(
+                scenario,
+                config.proposed_wage,
+                config.required_service_years,
+                config.selected_department,
+            ),
+            width="stretch",
+            height=442,
+            key="impact-scatter-chart",
+            alt=(
+                f"Phân bố mức lương giờ theo thâm niên với mức sàn "
+                f"${config.proposed_wage:.2f} và tối thiểu {config.required_service_years} năm"
+            ),
+        )
+
+
+def _render_dual_kpi_header(kpis: ScenarioKPIs) -> None:
+    """Render two animated KPI headers aligned directly over the dual bar columns."""
+    cost_start = float(st.session_state.get("_prev_kpi_annual_cost", kpis.annual_cost))
+    count_start = float(
+        st.session_state.get("_prev_kpi_impacted_count", kpis.impacted_count)
     )
+    st.session_state["_prev_kpi_annual_cost"] = float(kpis.annual_cost)
+    st.session_state["_prev_kpi_impacted_count"] = float(kpis.impacted_count)
 
-
-def _render_animated_kpi(
-    card_id: str,
-    label: str,
-    value: float,
-    prefix: str = "",
-) -> None:
-    """Render a KPI card whose number smoothly counts from its previous value."""
-    state_key = f"_prev_kpi_{card_id}"
-    start_value = float(st.session_state.get(state_key, value))
-    target_value = float(value)
-    st.session_state[state_key] = target_value
-
-    formatted_start = f"{prefix}{round(start_value):,}"
-    formatted_target = f"{prefix}{round(target_value):,}"
-    safe_label = escape(label)
+    cost_label = f"Chi phí tăng lương / năm{kpis.metric_scope}"
+    count_label = f"Nhân viên được tăng lương{kpis.metric_scope}"
+    cost_sub = (
+        f"<strong>+{kpis.payroll_increase_pct:.1f}%</strong> quỹ lương · "
+        f"TB +${round(kpis.avg_increase_per_impacted):,}"
+        if kpis.impacted_count > 0
+        else "Chưa phát sinh chi phí"
+    )
+    count_sub = (
+        f"<strong>{kpis.impacted_share:.1f}%</strong> trên {kpis.total_employees:,} nhân sự"
+    )
 
     html = f"""
-    <div class="kpi-card" aria-label="{safe_label}: {escape(formatted_target)}">
-      <div class="kpi-label">{safe_label}</div>
-      <div class="kpi-value" id="{card_id}">{escape(formatted_start)}</div>
+    <div class="dual-kpi-header">
+      <div class="dual-kpi-dept-label">Phòng ban</div>
+      <div class="dual-kpi-col" aria-label="{escape(cost_label)}: ${round(kpis.annual_cost):,}">
+        <div class="dual-kpi-label">{escape(cost_label)}</div>
+        <div class="dual-kpi-value" id="kpi-annual-cost">${round(cost_start):,}</div>
+        <div class="dual-kpi-sub">{cost_sub}</div>
+      </div>
+      <div></div>
+      <div class="dual-kpi-col" aria-label="{escape(count_label)}: {round(kpis.impacted_count):,}">
+        <div class="dual-kpi-label">{escape(count_label)}</div>
+        <div class="dual-kpi-value" id="kpi-impacted-count">{round(count_start):,}</div>
+        <div class="dual-kpi-sub">{count_sub}</div>
+      </div>
     </div>
     <script>
       (() => {{
-        const el = document.getElementById("{card_id}");
-        if (!el) return;
-        const state = (window.__kpiAnim = window.__kpiAnim || {{}});
-        const key = "{card_id}";
-        if (state[key] && state[key].raf) cancelAnimationFrame(state[key].raf);
-        const target = {target_value:.6f};
-        const start = state[key] && Number.isFinite(state[key].val)
-          ? state[key].val
-          : {start_value:.6f};
-        const prefix = "{prefix}";
-        const fmt = (v) => prefix + Math.round(v).toLocaleString("en-US");
-        if (
-          Math.round(start) === Math.round(target) ||
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {{
-          el.textContent = fmt(target);
-          state[key] = {{ val: target, raf: null }};
-          return;
-        }}
-        const duration = 320;
-        const t0 = performance.now();
-        const step = (now) => {{
-          const p = Math.min(1, (now - t0) / duration);
-          const eased = 1 - Math.pow(1 - p, 3);
-          const current = start + (target - start) * eased;
-          el.textContent = fmt(current);
-          if (p < 1) {{
-            state[key] = {{ val: current, raf: requestAnimationFrame(step) }};
-          }} else {{
+        const animateKpi = (id, target, fallbackStart, prefix) => {{
+          const el = document.getElementById(id);
+          if (!el) return;
+          const state = (window.__kpiAnim = window.__kpiAnim || {{}});
+          if (state[id] && state[id].raf) cancelAnimationFrame(state[id].raf);
+          const start = state[id] && Number.isFinite(state[id].val)
+            ? state[id].val
+            : fallbackStart;
+          const fmt = (v) => prefix + Math.round(v).toLocaleString("en-US");
+          if (
+            Math.round(start) === Math.round(target) ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ) {{
             el.textContent = fmt(target);
-            state[key] = {{ val: target, raf: null }};
+            state[id] = {{ val: target, raf: null }};
+            return;
           }}
+          const duration = 320;
+          const t0 = performance.now();
+          const step = (now) => {{
+            const p = Math.min(1, (now - t0) / duration);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const current = start + (target - start) * eased;
+            el.textContent = fmt(current);
+            if (p < 1) {{
+              state[id] = {{ val: current, raf: requestAnimationFrame(step) }};
+            }} else {{
+              el.textContent = fmt(target);
+              state[id] = {{ val: target, raf: null }};
+            }}
+          }};
+          el.textContent = fmt(start);
+          state[id] = {{ val: start, raf: requestAnimationFrame(step) }};
         }};
-        el.textContent = fmt(start);
-        state[key] = {{ val: start, raf: requestAnimationFrame(step) }};
+        animateKpi("kpi-annual-cost", {float(kpis.annual_cost):.6f}, {cost_start:.6f}, "$");
+        animateKpi("kpi-impacted-count", {float(kpis.impacted_count):.6f}, {count_start:.6f}, "");
       }})();
     </script>
     """
@@ -271,49 +324,29 @@ def render_department_section(
     kpis: ScenarioKPIs,
     selected_department: Optional[str],
 ) -> None:
-    """Render headline KPIs and department breakdown charts."""
-    st.subheader("Tác động theo phòng ban")
-    cost_metric, headcount_metric = st.columns(2)
-    with cost_metric:
-        _render_animated_kpi(
-            "kpi-annual-cost",
-            f"Chi phí tăng lương/năm{kpis.metric_scope}",
-            kpis.annual_cost,
-            prefix="$",
+    """Render unified department card with aligned KPI headers and dual bar chart."""
+    dept_caption = (
+        f"Đang làm nổi bật phòng ban {selected_department} · sắp xếp theo chi phí tăng giảm dần"
+        if selected_department
+        else "Xếp hạng theo chi phí tăng hàng năm và quy mô nhân sự được điều chỉnh"
+    )
+    with st.card(
+        "Tác động theo phòng ban",
+        icon=":material/bar_chart:",
+        caption=dept_caption,
+        help="Các phòng ban dùng chung một trục ngang (sắp xếp theo chi phí tăng giảm dần) để đối chiếu trực tiếp ngân sách và số nhân viên bị ảnh hưởng.",
+        key="card-department",
+        elevated=True,
+        border=True,
+    ):
+        _render_dual_kpi_header(kpis)
+        st.echarts_chart(
+            make_department_dual_chart(impact_by_department, selected_department),
+            width="stretch",
+            height=524,
+            key="department-dual-chart",
+            alt="So sánh chi phí tăng lương hàng năm và số lượng nhân viên được tăng theo từng phòng ban",
         )
-    with headcount_metric:
-        _render_animated_kpi(
-            "kpi-impacted-count",
-            f"Nhân viên được tăng lương{kpis.metric_scope}",
-            kpis.impacted_count,
-        )
-    with st.container(key="department-chart-row", height="stretch"):
-        cost_chart, headcount_chart = st.columns(2)
-        with cost_chart:
-            st.echarts_chart(
-                make_department_chart(
-                    impact_by_department,
-                    "annual_increase",
-                    selected_department,
-                    "$",
-                ),
-                width="stretch",
-                height=498,
-                key="department-cost-chart",
-                alt="Chi phí tăng lương hàng năm theo từng phòng ban",
-            )
-        with headcount_chart:
-            st.echarts_chart(
-                make_department_chart(
-                    impact_by_department,
-                    "employees_impacted",
-                    selected_department,
-                ),
-                width="stretch",
-                height=498,
-                key="department-headcount-chart",
-                alt="Số lượng nhân viên được tăng lương theo từng phòng ban",
-            )
 
 
 def render_distribution_section(
@@ -321,16 +354,36 @@ def render_distribution_section(
     axis: DistributionAxis,
     selected_department: Optional[str],
 ) -> None:
-    """Render side-by-side current and projected wage distribution charts."""
-    st.subheader("Phân phối mức lương")
-    current_col, projected_col = st.columns(2)
-    chart_height = 380 if selected_department else 350
-    with current_col:
+    """Render side-by-side current and projected wage distribution charts in elevated cards."""
+    st.subheader("Phân phối mức lương", icon=":material/equalizer:")
+    scope_df = (
+        scenario.loc[scenario[DEPARTMENT_COLUMN].eq(selected_department)]
+        if selected_department
+        else scenario
+    )
+    scope_prefix = f"{selected_department} · " if selected_department else ""
+    current_mean = float(scope_df[RATE_COLUMN].mean())
+    current_median = float(scope_df[RATE_COLUMN].median())
+    projected_mean = float(scope_df[PROJECTED_RATE_COLUMN].mean())
+    projected_median = float(scope_df[PROJECTED_RATE_COLUMN].median())
+    mean_delta = projected_mean - current_mean
+    delta_label = f"+${mean_delta:.2f}" if mean_delta > 0 else "$0.00"
+
+    current_col, projected_col = st.columns(2, gap="medium")
+    chart_height = 365 if selected_department else 330
+
+    with current_col.card(
+        "Mức lương hiện tại",
+        icon=":material/schedule:",
+        caption=f"{scope_prefix}Trung bình ${current_mean:.2f}/giờ · Trung vị ${current_median:.2f}/giờ",
+        key="card-dist-current",
+        elevated=True,
+        border=True,
+    ):
         st.echarts_chart(
             make_distribution_chart(
                 scenario,
                 RATE_COLUMN,
-                "Mức lương hiện tại",
                 axis.wage_bands,
                 axis.y_axis_max,
                 axis.y_axis_step,
@@ -341,12 +394,19 @@ def render_distribution_section(
             key="distribution-current-chart",
             alt="Phân phối mức lương giờ hiện tại của nhân viên",
         )
-    with projected_col:
+
+    with projected_col.card(
+        "Sau khi áp dụng kịch bản",
+        icon=":material/trending_up:",
+        caption=f"{scope_prefix}Trung bình ${projected_mean:.2f}/giờ ({delta_label}) · Trung vị ${projected_median:.2f}/giờ",
+        key="card-dist-projected",
+        elevated=True,
+        border=True,
+    ):
         st.echarts_chart(
             make_distribution_chart(
                 scenario,
                 PROJECTED_RATE_COLUMN,
-                "Sau khi áp dụng kịch bản",
                 axis.wage_bands,
                 axis.y_axis_max,
                 axis.y_axis_step,
@@ -361,19 +421,52 @@ def render_distribution_section(
 
 def render_department_detail_table(impact_by_department: pd.DataFrame) -> None:
     """Render expandable table with detailed impact per department."""
-    expander = st.expander("Chi tiết theo phòng ban", on_change="rerun")
+    expander = st.expander(
+        "Chi tiết theo phòng ban",
+        icon=":material/table_chart:",
+        on_change="rerun",
+    )
     if expander.open:
         with expander:
-            detail = impact_by_department.rename(
-                columns={
-                    DEPARTMENT_COLUMN: "Phòng ban",
-                    "annual_increase": "Chi phí tăng / năm",
-                    "employees_impacted": "Nhân viên được tăng lương",
-                }
-            )
+            detail = impact_by_department[
+                [
+                    DEPARTMENT_COLUMN,
+                    "total_employees",
+                    "employees_impacted",
+                    "impacted_share",
+                    "annual_increase",
+                    "budget_share",
+                ]
+            ].copy()
             st.dataframe(
-                detail.style.format({"Chi phí tăng / năm": "${:,.0f}"}),
+                detail,
+                column_config={
+                    DEPARTMENT_COLUMN: st.column_config.TextColumn(
+                        "Phòng ban", width="medium"
+                    ),
+                    "total_employees": st.column_config.NumberColumn(
+                        "Tổng nhân sự", format="%,d"
+                    ),
+                    "employees_impacted": st.column_config.NumberColumn(
+                        "Nhân viên được tăng", format="%,d"
+                    ),
+                    "impacted_share": st.column_config.ProgressColumn(
+                        "Tỷ lệ được tăng",
+                        min_value=0.0,
+                        max_value=100.0,
+                        format="%.1f%%",
+                    ),
+                    "annual_increase": st.column_config.NumberColumn(
+                        "Chi phí tăng / năm", format="$%,.0f"
+                    ),
+                    "budget_share": st.column_config.ProgressColumn(
+                        "Tỷ trọng ngân sách",
+                        min_value=0.0,
+                        max_value=100.0,
+                        format="%.1f%%",
+                    ),
+                },
                 hide_index=True,
                 width="stretch",
-                alt="Bảng chi tiết chi phí tăng lương và số nhân viên bị ảnh hưởng theo phòng ban",
+                alt="Bảng chi tiết chi phí tăng lương, số nhân viên bị ảnh hưởng và tỷ trọng ngân sách theo phòng ban",
             )

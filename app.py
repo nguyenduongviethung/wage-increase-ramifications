@@ -46,12 +46,17 @@ def render_dashboard() -> None:
         config.hours_per_year,
     )
     impact_by_department = summarize_department_impact(scenario)
-    kpis = compute_kpis(scenario, impact_by_department, config.selected_department)
+    kpis = compute_kpis(
+        scenario,
+        impact_by_department,
+        config.selected_department,
+        config.hours_per_year,
+    )
     distribution_axis = compute_distribution_axis(scenario)
 
-    render_assumption(config.hours_per_year, len(scenario))
+    render_assumption(config, len(scenario))
 
-    impact_column, department_column = st.columns(2)
+    impact_column, department_column = st.columns(2, gap="medium")
     with impact_column:
         render_impact_section(scenario, config)
     with department_column:

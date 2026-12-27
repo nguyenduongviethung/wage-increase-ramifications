@@ -16,12 +16,33 @@ from src.config import (
 )
 
 ANIMATION_UPDATE_MS = 320
-LEFT_COLUMN_GRID_LEFT = 56
-LEFT_COLUMN_GRID_RIGHT = 24
-TEXT_PRIMARY = "#243247"
-TEXT_MUTED = "#475569"
-MARKLINE_LABEL_BG = "rgba(243, 247, 252, 0.92)"
-MARKLINE_LABEL_COLOR = "#B45309"
+LEFT_COLUMN_GRID_LEFT = 54
+LEFT_COLUMN_GRID_RIGHT = 20
+FONT_FAMILY = "Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+TEXT_PRIMARY = "#0F172A"
+TEXT_SECONDARY = "#334155"
+TEXT_MUTED = "#64748B"
+GRID_LINE = "#EEF2F7"
+AXIS_LINE = "#E2E8F0"
+MARKLINE_LABEL_BG = "#FFF7ED"
+MARKLINE_LABEL_BORDER = "#FDBA74"
+MARKLINE_LABEL_COLOR = "#C2410C"
+
+TOOLTIP_CHROME: dict[str, Any] = {
+    "backgroundColor": "rgba(255, 255, 255, 0.97)",
+    "borderColor": "#E2E8F0",
+    "borderWidth": 1,
+    "padding": [10, 14],
+    "textStyle": {
+        "color": TEXT_PRIMARY,
+        "fontSize": 12,
+        "fontFamily": FONT_FAMILY,
+    },
+    "extraCssText": (
+        "border-radius: 10px; "
+        "box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16);"
+    ),
+}
 
 
 def make_impact_share_chart(
@@ -61,49 +82,79 @@ def make_impact_share_chart(
         affected_share = round(impacted_count / total * 100, 1) if total else 0.0
         unaffected_share = round(100.0 - affected_share, 1) if total else 0.0
 
+        affected_radius = (
+            [6, 6, 6, 6] if unaffected_share <= 0 else [6, 0, 0, 6]
+        )
+        unaffected_radius = (
+            [6, 6, 6, 6] if affected_share <= 0 else [0, 6, 6, 0]
+        )
+
         affected_items.append(
             {
                 "value": affected_share,
-                "itemStyle": {"color": affected_color, "borderRadius": 0},
+                "itemStyle": {
+                    "color": affected_color,
+                    "borderRadius": affected_radius,
+                },
+                "tooltip": {
+                    "formatter": (
+                        f"<b>{row_label}</b><br/>"
+                        f"Được tăng lương: <b>{impacted_count:,}</b> ({affected_share:.1f}%)"
+                    )
+                },
                 "label": {
                     "show": affected_share >= 14,
                     "position": "inside",
                     "formatter": f"{impacted_count:,} ({affected_share:.1f}%)",
                     "color": "#FFFFFF"
                     if affected_color in (COLORS["affected"], COLORS["affected_dark"])
-                    else "#0F172A",
-                    "fontSize": 12,
+                    else TEXT_PRIMARY,
+                    "fontSize": 11.5,
+                    "fontWeight": 600,
+                    "fontFamily": FONT_FAMILY,
                 },
             }
         )
         unaffected_items.append(
             {
                 "value": unaffected_share,
-                "itemStyle": {"color": unaffected_color, "borderRadius": 0},
+                "itemStyle": {
+                    "color": unaffected_color,
+                    "borderRadius": unaffected_radius,
+                },
+                "tooltip": {
+                    "formatter": (
+                        f"<b>{row_label}</b><br/>"
+                        f"Không thay đổi: <b>{unaffected_count:,}</b> ({unaffected_share:.1f}%)"
+                    )
+                },
                 "label": {
                     "show": unaffected_share >= 14,
                     "position": "inside",
                     "formatter": f"{unaffected_count:,} ({unaffected_share:.1f}%)",
                     "color": "#FFFFFF"
                     if unaffected_color == COLORS["unaffected_dark"]
-                    else "#334155",
-                    "fontSize": 12,
+                    else TEXT_SECONDARY,
+                    "fontSize": 11.5,
+                    "fontWeight": 500,
+                    "fontFamily": FONT_FAMILY,
                 },
             }
         )
 
     return {
+        "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
         "tooltip": {
+            **TOOLTIP_CHROME,
             "trigger": "item",
-            "formatter": "{a}<br/>{b}: {c}%",
         },
         "grid": {
             "left": LEFT_COLUMN_GRID_LEFT,
             "right": LEFT_COLUMN_GRID_RIGHT,
-            "top": 8,
-            "bottom": 26,
+            "top": 6,
+            "bottom": 24,
             "containLabel": False,
             "outerBoundsMode": "none",
         },
@@ -111,7 +162,15 @@ def make_impact_share_chart(
             "type": "value",
             "min": 0,
             "max": 100,
-            "axisLabel": {"formatter": "{value}%", "color": TEXT_MUTED},
+            "interval": 25,
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
+            "splitLine": {"show": False},
+            "axisLabel": {
+                "formatter": "{value}%",
+                "color": TEXT_MUTED,
+                "fontSize": 11,
+            },
         },
         "yAxis": {
             "type": "category",
@@ -123,14 +182,14 @@ def make_impact_share_chart(
                 "name": "Được tăng lương",
                 "type": "bar",
                 "stack": "share",
-                "barMaxWidth": 34,
+                "barMaxWidth": 32,
                 "data": affected_items,
             },
             {
                 "name": "Không thay đổi",
                 "type": "bar",
                 "stack": "share",
-                "barMaxWidth": 34,
+                "barMaxWidth": 32,
                 "data": unaffected_items,
             },
         ],
@@ -160,38 +219,58 @@ def make_scatter_chart(
                 ~employees[IMPACTED_COLUMN] & ~selected,
                 "Không tăng · Phòng ban khác",
                 COLORS["unaffected_light"],
+                0.55,
             ),
             (
                 employees[IMPACTED_COLUMN] & ~selected,
                 "Được tăng · Phòng ban khác",
                 COLORS["affected_light"],
+                0.62,
             ),
             (
                 ~employees[IMPACTED_COLUMN] & selected,
                 f"Không tăng · {selected_department}",
                 COLORS["unaffected_dark"],
+                0.85,
             ),
             (
                 employees[IMPACTED_COLUMN] & selected,
                 f"Được tăng · {selected_department}",
                 COLORS["affected_dark"],
+                0.9,
             ),
         )
     else:
         group_defs = (
-            (~employees[IMPACTED_COLUMN], "Không thay đổi", COLORS["unaffected"]),
-            (employees[IMPACTED_COLUMN], "Được tăng lương", COLORS["affected"]),
+            (
+                ~employees[IMPACTED_COLUMN],
+                "Không thay đổi",
+                COLORS["unaffected"],
+                0.72,
+            ),
+            (
+                employees[IMPACTED_COLUMN],
+                "Được tăng lương",
+                COLORS["affected"],
+                0.8,
+            ),
         )
 
     group_labels = pd.Series("", index=employees.index, dtype="object")
-    for mask, label, _ in group_defs:
+    for mask, label, _, _ in group_defs:
         group_labels = group_labels.where(~mask, label)
     scatter_df["Nhóm"] = group_labels
+
+    x_axis_max = max(5, ceil(float(employees[SERVICE_COLUMN].max()) / 5) * 5)
+    y_axis_max = max(
+        5,
+        ceil(max(float(employees[RATE_COLUMN].max()), proposed_wage) / 5) * 5,
+    )
 
     datasets: list[dict[str, Any]] = [{"source": scatter_df}]
     series: list[dict[str, Any]] = []
 
-    for idx, (_, label, color) in enumerate(group_defs, start=1):
+    for idx, (_, label, color, opacity) in enumerate(group_defs, start=1):
         datasets.append(
             {
                 "transform": {
@@ -209,14 +288,27 @@ def make_scatter_chart(
                     "x": "Thâm niên (năm)",
                     "y": "Lương hiện tại ($/giờ)",
                     "tooltip": [
+                        "Phòng ban",
                         "Thâm niên (năm)",
                         "Lương hiện tại ($/giờ)",
-                        "Phòng ban",
                         "Lương dự kiến ($/giờ)",
                     ],
                 },
-                "symbolSize": 7,
-                "itemStyle": {"color": color, "opacity": 0.72},
+                "symbolSize": 7.5,
+                "itemStyle": {
+                    "color": color,
+                    "opacity": opacity,
+                    "borderColor": "rgba(255, 255, 255, 0.7)",
+                    "borderWidth": 0.6,
+                },
+                "emphasis": {
+                    "scale": 1.45,
+                    "itemStyle": {
+                        "opacity": 1,
+                        "borderColor": TEXT_PRIMARY,
+                        "borderWidth": 1.2,
+                    },
+                },
                 "animation": False,
             }
         )
@@ -229,37 +321,57 @@ def make_scatter_chart(
             "silent": True,
             "animation": True,
             "animationDurationUpdate": ANIMATION_UPDATE_MS,
+            "markArea": {
+                "silent": True,
+                "itemStyle": {
+                    "color": COLORS["zone_fill"],
+                },
+                "data": [
+                    [
+                        {"xAxis": required_service_years, "yAxis": 0},
+                        {"xAxis": x_axis_max, "yAxis": proposed_wage},
+                    ]
+                ],
+            },
             "markLine": {
                 "silent": True,
                 "symbol": ["none", "none"],
                 "lineStyle": {
                     "color": COLORS["accent"],
                     "type": "dashed",
-                    "width": 2,
+                    "width": 1.75,
                 },
                 "data": [
                     {
                         "yAxis": proposed_wage,
                         "label": {
-                            "formatter": f"Mức sàn đề xuất: ${proposed_wage:.2f}",
+                            "formatter": f"Sàn đề xuất: ${proposed_wage:.2f}",
                             "position": "insideEndTop",
                             "color": MARKLINE_LABEL_COLOR,
                             "backgroundColor": MARKLINE_LABEL_BG,
-                            "padding": [2, 6],
-                            "borderRadius": 4,
+                            "borderColor": MARKLINE_LABEL_BORDER,
+                            "borderWidth": 1,
+                            "padding": [3, 8],
+                            "borderRadius": 999,
                             "fontSize": 11,
+                            "fontWeight": 600,
+                            "fontFamily": FONT_FAMILY,
                         },
                     },
                     {
                         "xAxis": required_service_years,
                         "label": {
-                            "formatter": f"{required_service_years} năm",
+                            "formatter": f"≥ {required_service_years} năm",
                             "position": "insideEndBottom",
                             "color": MARKLINE_LABEL_COLOR,
                             "backgroundColor": MARKLINE_LABEL_BG,
-                            "padding": [2, 6],
-                            "borderRadius": 4,
+                            "borderColor": MARKLINE_LABEL_BORDER,
+                            "borderWidth": 1,
+                            "padding": [3, 8],
+                            "borderRadius": 999,
                             "fontSize": 11,
+                            "fontWeight": 600,
+                            "fontFamily": FONT_FAMILY,
                         },
                     },
                 ],
@@ -268,55 +380,55 @@ def make_scatter_chart(
     )
 
     legend_style: dict[str, Any] = {
-        "itemWidth": 12,
-        "itemHeight": 10,
-        "textStyle": {"fontSize": 11, "color": TEXT_MUTED},
+        "icon": "circle",
+        "itemWidth": 9,
+        "itemHeight": 9,
+        "textStyle": {
+            "fontSize": 11,
+            "color": TEXT_MUTED,
+            "fontFamily": FONT_FAMILY,
+        },
     }
     if selected_department:
         legend: list[dict[str, Any]] | dict[str, Any] = [
             {
                 **legend_style,
                 "left": 0,
-                "top": 28,
+                "top": 26,
                 "data": [f"Được tăng · {selected_department}"],
             },
             {
                 **legend_style,
                 "left": "50%",
-                "top": 28,
+                "top": 26,
                 "data": [f"Không tăng · {selected_department}"],
             },
             {
                 **legend_style,
                 "left": 0,
-                "top": 50,
+                "top": 46,
                 "data": ["Được tăng · Phòng ban khác"],
             },
             {
                 **legend_style,
                 "left": "50%",
-                "top": 50,
+                "top": 46,
                 "data": ["Không tăng · Phòng ban khác"],
             },
         ]
     else:
         legend = [
-            {**legend_style, "left": 0, "top": 28, "data": ["Được tăng lương"]},
+            {**legend_style, "left": 0, "top": 26, "data": ["Được tăng lương"]},
             {
                 **legend_style,
                 "left": "50%",
-                "top": 28,
+                "top": 26,
                 "data": ["Không thay đổi"],
             },
         ]
 
-    x_axis_max = max(5, ceil(float(employees[SERVICE_COLUMN].max()) / 5) * 5)
-    y_axis_max = max(
-        5,
-        ceil(max(float(employees[RATE_COLUMN].max()), proposed_wage) / 5) * 5,
-    )
-
     return {
+        "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
         "title": {
@@ -324,18 +436,22 @@ def make_scatter_chart(
             "left": 0,
             "top": 0,
             "textStyle": {
-                "fontSize": 15,
+                "fontSize": 13.5,
                 "fontWeight": 600,
                 "color": TEXT_PRIMARY,
+                "fontFamily": FONT_FAMILY,
             },
         },
         "legend": legend,
-        "tooltip": {"trigger": "item"},
+        "tooltip": {
+            **TOOLTIP_CHROME,
+            "trigger": "item",
+        },
         "grid": {
             "left": LEFT_COLUMN_GRID_LEFT,
             "right": LEFT_COLUMN_GRID_RIGHT,
-            "top": 104 if selected_department else 82,
-            "bottom": 44,
+            "top": 98 if selected_department else 78,
+            "bottom": 42,
             "containLabel": False,
             "outerBoundsMode": "none",
         },
@@ -344,9 +460,12 @@ def make_scatter_chart(
             "type": "value",
             "name": "Thâm niên (năm)",
             "nameLocation": "middle",
-            "nameGap": 28,
-            "nameTextStyle": {"color": TEXT_MUTED, "fontSize": 12},
-            "axisLabel": {"color": TEXT_MUTED},
+            "nameGap": 26,
+            "nameTextStyle": {"color": TEXT_MUTED, "fontSize": 11.5},
+            "axisLine": {"lineStyle": {"color": AXIS_LINE}},
+            "axisTick": {"show": False},
+            "splitLine": {"lineStyle": {"color": GRID_LINE, "type": "dashed"}},
+            "axisLabel": {"color": TEXT_MUTED, "fontSize": 11},
             "min": 0,
             "max": x_axis_max,
         },
@@ -357,9 +476,16 @@ def make_scatter_chart(
             "nameTextStyle": {
                 "align": "left",
                 "color": TEXT_MUTED,
-                "fontSize": 12,
+                "fontSize": 11.5,
             },
-            "axisLabel": {"formatter": "${value}", "color": TEXT_MUTED},
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
+            "splitLine": {"lineStyle": {"color": GRID_LINE, "type": "dashed"}},
+            "axisLabel": {
+                "formatter": "${value}",
+                "color": TEXT_MUTED,
+                "fontSize": 11,
+            },
             "min": 0,
             "max": y_axis_max,
         },
@@ -367,72 +493,226 @@ def make_scatter_chart(
     }
 
 
-def make_department_chart(
+def make_department_dual_chart(
     impact_by_department: pd.DataFrame,
-    metric: str,
     selected_department: Optional[str],
-    prefix: str = "",
 ) -> dict[str, Any]:
-    """Build horizontal bar chart comparing department impact for a metric."""
-    chart_data = impact_by_department.sort_values(metric, ascending=True)
+    """Build a unified dual horizontal bar chart with shared department labels."""
+    chart_data = impact_by_department.sort_values(
+        ["annual_increase", "employees_impacted"],
+        ascending=[False, False],
+    )
     departments = chart_data[DEPARTMENT_COLUMN].tolist()
-    values = chart_data[metric].tolist()
+    costs = chart_data["annual_increase"].tolist()
+    counts = chart_data["employees_impacted"].tolist()
+    totals = chart_data["total_employees"].tolist()
+    shares = chart_data["impacted_share"].tolist()
 
-    bar_items: list[dict[str, Any]] = []
-    for department, value in zip(departments, values):
-        color = (
+    y_axis_labels: list[dict[str, Any]] = []
+    cost_items: list[dict[str, Any]] = []
+    count_items: list[dict[str, Any]] = []
+
+    for department, cost, count, total, share in zip(
+        departments, costs, counts, totals, shares
+    ):
+        is_selected = bool(selected_department and department == selected_department)
+        bar_color = (
             COLORS["affected_dark"]
-            if selected_department and department == selected_department
+            if is_selected
             else COLORS["affected_light"]
             if selected_department
             else COLORS["affected"]
         )
-        bar_items.append(
+        value_color = (
+            COLORS["affected_dark"]
+            if is_selected
+            else TEXT_MUTED
+            if selected_department
+            else TEXT_PRIMARY
+        )
+        y_axis_labels.append(
             {
-                "value": round(float(value), 2) if prefix == "$" else int(value),
-                "itemStyle": {"color": color},
+                "value": department,
+                "textStyle": {
+                    "color": COLORS["affected_dark"]
+                    if is_selected
+                    else TEXT_MUTED
+                    if selected_department
+                    else TEXT_SECONDARY,
+                    "fontWeight": 700 if is_selected else 500,
+                },
+            }
+        )
+        row_tooltip = (
+            f"<b>{department}</b><br/>"
+            f"Chi phí tăng / năm: <b>${cost:,.0f}</b><br/>"
+            f"Nhân viên được tăng: <b>{int(count):,} / {int(total):,}</b> ({share:.1f}%)"
+        )
+        cost_items.append(
+            {
+                "value": round(float(cost), 2),
+                "itemStyle": {
+                    "color": bar_color,
+                    "borderRadius": [0, 4, 4, 0],
+                },
+                "label": {
+                    "fontWeight": 700 if is_selected else 500,
+                    "color": value_color,
+                },
+                "tooltip": {"formatter": row_tooltip},
+            }
+        )
+        count_items.append(
+            {
+                "value": int(count),
+                "itemStyle": {
+                    "color": bar_color,
+                    "borderRadius": [0, 4, 4, 0],
+                },
+                "label": {
+                    "fontWeight": 700 if is_selected else 500,
+                    "color": value_color,
+                },
+                "tooltip": {"formatter": row_tooltip},
             }
         )
 
-    value_format = "$%,.0f" if prefix == "$" else "%,d"
-    series_name = "Tăng chi phí năm" if prefix == "$" else "Nhân viên"
+    max_cost = max((float(v) for v in costs), default=0.0)
+    max_count = max((int(v) for v in counts), default=0)
 
     return {
+        "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
         "tooltip": {
-            "trigger": "axis",
-            "axisPointer": {"type": "shadow"},
-            "valueFormatter": value_format,
+            **TOOLTIP_CHROME,
+            "trigger": "item",
         },
-        "grid": {
-            "left": 8,
-            "right": 62 if prefix == "$" else 36,
-            "top": 14,
-            "bottom": 8,
-            "containLabel": True,
+        "axisPointer": {
+            "link": [{"yAxisIndex": "all"}],
         },
-        "xAxis": {"type": "value", "show": False},
-        "yAxis": {
-            "type": "category",
-            "data": departments,
-            "axisLine": {"show": False},
-            "axisTick": {"show": False},
-            "axisLabel": {"fontSize": 11, "color": TEXT_MUTED},
-        },
+        "grid": [
+            {
+                "left": "0%",
+                "width": "35%",
+                "top": 6,
+                "bottom": 6,
+                "containLabel": False,
+            },
+            {
+                "left": "36%",
+                "width": "18%",
+                "top": 6,
+                "bottom": 6,
+                "containLabel": False,
+            },
+            {
+                "left": "69%",
+                "width": "22%",
+                "top": 6,
+                "bottom": 6,
+                "containLabel": False,
+            },
+        ],
+        "xAxis": [
+            {"type": "value", "gridIndex": 0, "show": False, "min": 0, "max": 1},
+            {
+                "type": "value",
+                "gridIndex": 1,
+                "show": False,
+                "min": 0,
+                "max": max_cost if max_cost > 0 else 1,
+            },
+            {
+                "type": "value",
+                "gridIndex": 2,
+                "show": False,
+                "min": 0,
+                "max": max_count if max_count > 0 else 1,
+            },
+        ],
+        "yAxis": [
+            {
+                "type": "category",
+                "gridIndex": 0,
+                "inverse": True,
+                "data": y_axis_labels,
+                "axisLine": {"show": False},
+                "axisTick": {"show": False},
+                "axisLabel": {
+                    "inside": True,
+                    "align": "left",
+                    "margin": 2,
+                    "fontSize": 12,
+                    "width": 168,
+                    "overflow": "truncate",
+                    "fontFamily": FONT_FAMILY,
+                },
+            },
+            {
+                "type": "category",
+                "gridIndex": 1,
+                "inverse": True,
+                "data": departments,
+                "axisLine": {"show": False},
+                "axisTick": {"show": False},
+                "axisLabel": {"show": False},
+            },
+            {
+                "type": "category",
+                "gridIndex": 2,
+                "inverse": True,
+                "data": departments,
+                "axisLine": {"show": False},
+                "axisTick": {"show": False},
+                "axisLabel": {"show": False},
+            },
+        ],
         "series": [
             {
-                "name": series_name,
+                "name": "Phòng ban",
                 "type": "bar",
-                "data": bar_items,
+                "xAxisIndex": 0,
+                "yAxisIndex": 0,
+                "data": [0] * len(departments),
+                "silent": True,
+                "itemStyle": {"opacity": 0},
+                "tooltip": {"show": False},
+            },
+            {
+                "name": "Chi phí tăng / năm",
+                "type": "bar",
+                "xAxisIndex": 1,
+                "yAxisIndex": 1,
+                "barMaxWidth": 18,
+                "barMinHeight": 2,
+                "data": cost_items,
                 "label": {
                     "show": True,
                     "position": "right",
-                    "formatter": value_format,
-                    "fontSize": 11,
-                    "color": TEXT_PRIMARY,
+                    "distance": 8,
+                    "formatter": "$%,.0f",
+                    "fontSize": 11.5,
+                    "fontFamily": FONT_FAMILY,
                 },
-            }
+            },
+            {
+                "name": "Nhân viên được tăng",
+                "type": "bar",
+                "xAxisIndex": 2,
+                "yAxisIndex": 2,
+                "barMaxWidth": 18,
+                "barMinHeight": 2,
+                "data": count_items,
+                "label": {
+                    "show": True,
+                    "position": "right",
+                    "distance": 8,
+                    "formatter": "%,d",
+                    "fontSize": 11.5,
+                    "fontFamily": FONT_FAMILY,
+                },
+            },
         ],
     }
 
@@ -440,7 +720,6 @@ def make_department_chart(
 def make_distribution_chart(
     employees: pd.DataFrame,
     rate_column: str,
-    title: str,
     wage_bands: list[int],
     y_axis_max: int,
     y_axis_step: int,
@@ -503,6 +782,7 @@ def make_distribution_chart(
                 "type": "bar",
                 "name": label,
                 "stack": "total",
+                "barCategoryGap": "18%",
                 "encode": {"x": "Khoảng lương", "y": label},
                 "itemStyle": {"color": color, "borderRadius": 0},
             }
@@ -532,6 +812,7 @@ def make_distribution_chart(
                 "smooth": True,
                 "showSymbol": False,
                 "lineStyle": {"color": COLORS["line"], "width": 2},
+                "areaStyle": {"color": "rgba(15, 23, 42, 0.035)"},
                 "itemStyle": {"color": COLORS["line"]},
                 "tooltip": {"show": False},
             }
@@ -540,40 +821,45 @@ def make_distribution_chart(
     dist_df = pd.DataFrame(dist_columns)
 
     dist_legend_style: dict[str, Any] = {
-        "itemWidth": 12,
+        "icon": "roundRect",
+        "itemWidth": 10,
         "itemHeight": 10,
-        "textStyle": {"fontSize": 11, "color": TEXT_MUTED},
+        "textStyle": {
+            "fontSize": 11,
+            "color": TEXT_MUTED,
+            "fontFamily": FONT_FAMILY,
+        },
     }
     if selected_department:
         dist_legend: list[dict[str, Any]] | dict[str, Any] = [
             {
                 **dist_legend_style,
                 "left": 0,
-                "top": 26,
+                "top": 2,
                 "data": [f"Được tăng · {selected_department}"],
             },
             {
                 **dist_legend_style,
                 "left": "50%",
-                "top": 26,
+                "top": 2,
                 "data": [f"Không tăng · {selected_department}"],
             },
             {
                 **dist_legend_style,
                 "left": 0,
-                "top": 46,
+                "top": 22,
                 "data": ["Được tăng · Phòng ban khác"],
             },
             {
                 **dist_legend_style,
                 "left": "50%",
-                "top": 46,
+                "top": 22,
                 "data": ["Không tăng · Phòng ban khác"],
             },
             {
                 **dist_legend_style,
                 "left": 0,
-                "top": 66,
+                "top": 42,
                 "data": ["Đường phân phối tham chiếu"],
             },
         ]
@@ -581,34 +867,29 @@ def make_distribution_chart(
         dist_legend = {
             **dist_legend_style,
             "left": 0,
-            "top": 26,
+            "top": 2,
             "itemGap": 14,
         }
 
     return {
+        "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
-        "title": {
-            "text": title,
-            "left": 0,
-            "top": 0,
-            "textStyle": {
-                "fontSize": 15,
-                "fontWeight": 600,
-                "color": TEXT_PRIMARY,
-            },
-        },
         "legend": dist_legend,
         "tooltip": {
+            **TOOLTIP_CHROME,
             "trigger": "axis",
-            "axisPointer": {"type": "shadow"},
+            "axisPointer": {
+                "type": "shadow",
+                "shadowStyle": {"color": "rgba(37, 99, 235, 0.05)"},
+            },
             "valueFormatter": "%,d nhân viên",
         },
         "grid": {
             "left": LEFT_COLUMN_GRID_LEFT,
             "right": LEFT_COLUMN_GRID_RIGHT,
-            "top": 118 if selected_department else 82,
-            "bottom": 44,
+            "top": 94 if selected_department else 58,
+            "bottom": 42,
             "containLabel": False,
             "outerBoundsMode": "none",
         },
@@ -617,9 +898,11 @@ def make_distribution_chart(
             "type": "category",
             "name": "Khoảng lương theo giờ",
             "nameLocation": "middle",
-            "nameGap": 28,
-            "nameTextStyle": {"color": TEXT_MUTED, "fontSize": 12},
-            "axisLabel": {"color": TEXT_MUTED},
+            "nameGap": 26,
+            "nameTextStyle": {"color": TEXT_MUTED, "fontSize": 11.5},
+            "axisLine": {"lineStyle": {"color": AXIS_LINE}},
+            "axisTick": {"show": False},
+            "axisLabel": {"color": TEXT_MUTED, "fontSize": 11},
         },
         "yAxis": {
             "type": "value",
@@ -628,9 +911,12 @@ def make_distribution_chart(
             "nameTextStyle": {
                 "align": "left",
                 "color": TEXT_MUTED,
-                "fontSize": 12,
+                "fontSize": 11.5,
             },
-            "axisLabel": {"color": TEXT_MUTED},
+            "axisLine": {"show": False},
+            "axisTick": {"show": False},
+            "splitLine": {"lineStyle": {"color": GRID_LINE, "type": "dashed"}},
+            "axisLabel": {"color": TEXT_MUTED, "fontSize": 11},
             "min": 0,
             "max": y_axis_max,
             "interval": y_axis_step,

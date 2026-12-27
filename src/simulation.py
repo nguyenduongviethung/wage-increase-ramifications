@@ -8,6 +8,7 @@ import pandas as pd
 
 from src.config import (
     ANNUAL_INCREASE_COLUMN,
+    DEFAULT_HOURS_PER_YEAR,
     DEPARTMENT_COLUMN,
     IMPACTED_COLUMN,
     PROJECTED_RATE_COLUMN,
@@ -28,10 +29,14 @@ class ScenarioConfig:
 
 @dataclass(frozen=True)
 class ScenarioKPIs:
-    """Headline KPI values for the selected scope."""
+    """Headline KPI values and executive sub-metrics for the active scope."""
 
     annual_cost: float
     impacted_count: int
+    total_employees: int
+    impacted_share: float
+    avg_increase_per_impacted: float
+    payroll_increase_pct: float
     metric_scope: str
 
 
@@ -67,38 +72,72 @@ def simulate_increase(
 
 def summarize_department_impact(scenario: pd.DataFrame) -> pd.DataFrame:
     """Aggregate annual cost increase and impacted headcount by department."""
-    return (
+    summary = (
         scenario.groupby(DEPARTMENT_COLUMN, as_index=False)
         .agg(
             annual_increase=(ANNUAL_INCREASE_COLUMN, "sum"),
             employees_impacted=(IMPACTED_COLUMN, "sum"),
+            total_employees=(IMPACTED_COLUMN, "size"),
         )
         .sort_values("annual_increase", ascending=False)
     )
+    total_budget = float(summary["annual_increase"].sum())
+    summary["impacted_share"] = (
+        summary["employees_impacted"] / summary["total_employees"].clip(lower=1) * 100.0
+    )
+    summary["budget_share"] = (
+        summary["annual_increase"] / total_budget * 100.0
+        if total_budget > 0
+        else 0.0
+    )
+    return summary
 
 
 def compute_kpis(
     scenario: pd.DataFrame,
     impact_by_department: pd.DataFrame,
     selected_department: Optional[str],
+    hours_per_year: int = DEFAULT_HOURS_PER_YEAR,
 ) -> ScenarioKPIs:
-    """Compute displayed annual cost and impacted headcount for the active scope."""
+    """Compute displayed annual cost, headcount, and context metrics for the active scope."""
     if selected_department:
+        scope_df = scenario.loc[
+            scenario[DEPARTMENT_COLUMN].eq(selected_department)
+        ]
         selected_impact = impact_by_department.loc[
             impact_by_department[DEPARTMENT_COLUMN].eq(selected_department)
         ].iloc[0]
-        return ScenarioKPIs(
-            annual_cost=float(selected_impact["annual_increase"]),
-            impacted_count=int(selected_impact["employees_impacted"]),
-            metric_scope=f" · {selected_department}",
-        )
+        annual_cost = float(selected_impact["annual_increase"])
+        impacted_count = int(selected_impact["employees_impacted"])
+        metric_scope = f" · {selected_department}"
+    else:
+        scope_df = scenario
+        annual_cost = float(scenario[ANNUAL_INCREASE_COLUMN].sum())
+        impacted_count = int(scenario[IMPACTED_COLUMN].sum())
+        metric_scope = ""
 
-    impacted_count = int(scenario[IMPACTED_COLUMN].sum())
-    annual_cost = float(scenario[ANNUAL_INCREASE_COLUMN].sum())
+    total_employees = len(scope_df)
+    impacted_share = (
+        impacted_count / total_employees * 100.0 if total_employees > 0 else 0.0
+    )
+    avg_increase_per_impacted = (
+        annual_cost / impacted_count if impacted_count > 0 else 0.0
+    )
+    current_annual_payroll = float(scope_df[RATE_COLUMN].sum()) * hours_per_year
+    payroll_increase_pct = (
+        annual_cost / current_annual_payroll * 100.0
+        if current_annual_payroll > 0
+        else 0.0
+    )
+
     return ScenarioKPIs(
         annual_cost=annual_cost,
         impacted_count=impacted_count,
-        metric_scope="",
+        total_employees=total_employees,
+        impacted_share=impacted_share,
+        avg_increase_per_impacted=avg_increase_per_impacted,
+        payroll_increase_pct=payroll_increase_pct,
+        metric_scope=metric_scope,
     )
 
 
