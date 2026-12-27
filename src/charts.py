@@ -45,6 +45,29 @@ TOOLTIP_CHROME: dict[str, Any] = {
 }
 
 
+def make_data_zoom_toolbox(
+    x_axis_index: str | list[int] = "none",
+    y_axis_index: str | list[int] = "none",
+) -> dict[str, Any]:
+    """Build the ECharts toolbox controls for zooming and restoring plots."""
+    return {
+        "feature": {
+            "dataZoom": {
+                "xAxisIndex": x_axis_index,
+                "yAxisIndex": y_axis_index,
+                "brushStyle": {
+                    "color": "rgba(37, 99, 235, 0.28)",
+                    "borderColor": "#1D4ED8",
+                    "borderWidth": 2,
+                },
+            },
+            "restore": {},
+        },
+        "right": 0,
+        "top": 0,
+    }
+
+
 def make_impact_share_chart(
     employees: pd.DataFrame, selected_department: Optional[str]
 ) -> dict[str, Any]:
@@ -431,6 +454,10 @@ def make_scatter_chart(
         "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
+        "toolbox": make_data_zoom_toolbox(
+            x_axis_index=[0],
+            y_axis_index=[0],
+        ),
         "title": {
             "text": "Tác động theo mức lương và thâm niên",
             "left": 0,
@@ -875,6 +902,7 @@ def make_distribution_chart(
         "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
+        "toolbox": make_data_zoom_toolbox(x_axis_index=[0]),
         "legend": dist_legend,
         "tooltip": {
             **TOOLTIP_CHROME,
