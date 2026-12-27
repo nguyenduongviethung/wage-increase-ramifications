@@ -98,68 +98,52 @@ APP_CSS = """
     font-variant-numeric: tabular-nums;
 }
 
-.kpi-card {
-    background: #FFFFFF;
-    padding: 18px 20px;
-    border-radius: 14px;
-    border: 1px solid #E2E8F0;
-    box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.04),
-        0 8px 22px -14px rgba(15, 23, 42, 0.10);
-    min-height: 122px;
+.dual-kpi-header {
+    display: grid;
+    grid-template-columns: 36% 30% 3% 31%;
+    align-items: end;
+    padding: 4px 0 6px 0;
+}
+.dual-kpi-dept-label {
+    color: #94A3B8;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding-bottom: 10px;
+}
+.dual-kpi-col {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 8px;
-    transition: border-color 180ms ease, box-shadow 180ms ease;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    padding-bottom: 10px;
+    border-bottom: 2.5px solid #2563EB;
 }
-.kpi-card:hover {
-    border-color: #BFDBFE;
-    box-shadow:
-        0 2px 4px rgba(15, 23, 42, 0.05),
-        0 12px 26px -14px rgba(37, 99, 235, 0.18);
-}
-.kpi-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-}
-.kpi-label {
+.dual-kpi-label {
     color: #475569;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 500;
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    max-width: 170px;
 }
-.kpi-badge {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: #EFF6FF;
-    border: 1px solid #DBEAFE;
+.dual-kpi-value {
     color: #1D4ED8;
-}
-.kpi-value {
-    color: #0F172A;
-    font-size: 2rem;
+    font-size: 1.65rem;
     font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
 }
-.kpi-sub {
+.dual-kpi-sub {
     color: #64748B;
-    font-size: 0.78rem;
-    line-height: 1.25;
+    font-size: 0.74rem;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
 }
-.kpi-sub strong {
-    color: #1E40AF;
+.dual-kpi-sub strong {
+    color: #334155;
     font-weight: 600;
 }
 

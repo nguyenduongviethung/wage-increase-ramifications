@@ -493,109 +493,226 @@ def make_scatter_chart(
     }
 
 
-def make_department_chart(
+def make_department_dual_chart(
     impact_by_department: pd.DataFrame,
-    metric: str,
     selected_department: Optional[str],
-    prefix: str = "",
 ) -> dict[str, Any]:
-    """Build horizontal bar chart comparing department impact for a metric."""
-    chart_data = impact_by_department.sort_values(metric, ascending=True)
+    """Build a unified dual horizontal bar chart with shared department labels."""
+    chart_data = impact_by_department.sort_values(
+        ["annual_increase", "employees_impacted"],
+        ascending=[False, False],
+    )
     departments = chart_data[DEPARTMENT_COLUMN].tolist()
-    values = chart_data[metric].tolist()
+    costs = chart_data["annual_increase"].tolist()
+    counts = chart_data["employees_impacted"].tolist()
+    totals = chart_data["total_employees"].tolist()
+    shares = chart_data["impacted_share"].tolist()
 
-    bar_items: list[dict[str, Any]] = []
-    for department, value in zip(departments, values):
+    y_axis_labels: list[dict[str, Any]] = []
+    cost_items: list[dict[str, Any]] = []
+    count_items: list[dict[str, Any]] = []
+
+    for department, cost, count, total, share in zip(
+        departments, costs, counts, totals, shares
+    ):
         is_selected = bool(selected_department and department == selected_department)
-        color = (
+        bar_color = (
             COLORS["affected_dark"]
             if is_selected
             else COLORS["affected_light"]
             if selected_department
             else COLORS["affected"]
         )
-        bar_items.append(
+        value_color = (
+            COLORS["affected_dark"]
+            if is_selected
+            else TEXT_MUTED
+            if selected_department
+            else TEXT_PRIMARY
+        )
+        y_axis_labels.append(
             {
-                "value": round(float(value), 2) if prefix == "$" else int(value),
-                "itemStyle": {
-                    "color": color,
-                    "borderRadius": [0, 6, 6, 0],
-                },
-                "label": {
-                    "fontWeight": 700 if is_selected else 500,
+                "value": department,
+                "textStyle": {
                     "color": COLORS["affected_dark"]
                     if is_selected
+                    else TEXT_MUTED
+                    if selected_department
                     else TEXT_SECONDARY,
+                    "fontWeight": 700 if is_selected else 500,
                 },
             }
         )
+        row_tooltip = (
+            f"<b>{department}</b><br/>"
+            f"Chi phí tăng / năm: <b>${cost:,.0f}</b><br/>"
+            f"Nhân viên được tăng: <b>{int(count):,} / {int(total):,}</b> ({share:.1f}%)"
+        )
+        cost_items.append(
+            {
+                "value": round(float(cost), 2),
+                "itemStyle": {
+                    "color": bar_color,
+                    "borderRadius": [0, 4, 4, 0],
+                },
+                "label": {
+                    "fontWeight": 700 if is_selected else 500,
+                    "color": value_color,
+                },
+                "tooltip": {"formatter": row_tooltip},
+            }
+        )
+        count_items.append(
+            {
+                "value": int(count),
+                "itemStyle": {
+                    "color": bar_color,
+                    "borderRadius": [0, 4, 4, 0],
+                },
+                "label": {
+                    "fontWeight": 700 if is_selected else 500,
+                    "color": value_color,
+                },
+                "tooltip": {"formatter": row_tooltip},
+            }
+        )
 
-    value_format = "$%,.0f" if prefix == "$" else "%,d"
-    series_name = "Chi phí tăng / năm" if prefix == "$" else "Nhân viên được tăng"
+    max_cost = max((float(v) for v in costs), default=0.0)
+    max_count = max((int(v) for v in counts), default=0)
 
     return {
         "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
-        "title": {
-            "text": series_name,
-            "left": 6,
-            "top": 2,
-            "textStyle": {
-                "fontSize": 12,
-                "fontWeight": 600,
-                "color": TEXT_MUTED,
-                "fontFamily": FONT_FAMILY,
-            },
-        },
         "tooltip": {
             **TOOLTIP_CHROME,
-            "trigger": "axis",
-            "axisPointer": {
-                "type": "shadow",
-                "shadowStyle": {"color": "rgba(37, 99, 235, 0.05)"},
+            "trigger": "item",
+        },
+        "axisPointer": {
+            "link": [{"yAxisIndex": "all"}],
+        },
+        "grid": [
+            {
+                "left": "0%",
+                "width": "35%",
+                "top": 6,
+                "bottom": 6,
+                "containLabel": False,
             },
-            "valueFormatter": value_format,
-        },
-        "grid": {
-            "left": 6,
-            "right": 66 if prefix == "$" else 40,
-            "top": 30,
-            "bottom": 6,
-            "containLabel": True,
-        },
-        "xAxis": {"type": "value", "show": False},
-        "yAxis": {
-            "type": "category",
-            "data": departments,
-            "axisLine": {"show": False},
-            "axisTick": {"show": False},
-            "axisLabel": {
-                "fontSize": 11.5,
-                "color": TEXT_SECONDARY,
-                "fontFamily": FONT_FAMILY,
+            {
+                "left": "36%",
+                "width": "18%",
+                "top": 6,
+                "bottom": 6,
+                "containLabel": False,
             },
-        },
+            {
+                "left": "69%",
+                "width": "22%",
+                "top": 6,
+                "bottom": 6,
+                "containLabel": False,
+            },
+        ],
+        "xAxis": [
+            {"type": "value", "gridIndex": 0, "show": False, "min": 0, "max": 1},
+            {
+                "type": "value",
+                "gridIndex": 1,
+                "show": False,
+                "min": 0,
+                "max": max_cost if max_cost > 0 else 1,
+            },
+            {
+                "type": "value",
+                "gridIndex": 2,
+                "show": False,
+                "min": 0,
+                "max": max_count if max_count > 0 else 1,
+            },
+        ],
+        "yAxis": [
+            {
+                "type": "category",
+                "gridIndex": 0,
+                "inverse": True,
+                "data": y_axis_labels,
+                "axisLine": {"show": False},
+                "axisTick": {"show": False},
+                "axisLabel": {
+                    "inside": True,
+                    "align": "left",
+                    "margin": 2,
+                    "fontSize": 12,
+                    "width": 168,
+                    "overflow": "truncate",
+                    "fontFamily": FONT_FAMILY,
+                },
+            },
+            {
+                "type": "category",
+                "gridIndex": 1,
+                "inverse": True,
+                "data": departments,
+                "axisLine": {"show": False},
+                "axisTick": {"show": False},
+                "axisLabel": {"show": False},
+            },
+            {
+                "type": "category",
+                "gridIndex": 2,
+                "inverse": True,
+                "data": departments,
+                "axisLine": {"show": False},
+                "axisTick": {"show": False},
+                "axisLabel": {"show": False},
+            },
+        ],
         "series": [
             {
-                "name": series_name,
+                "name": "Phòng ban",
                 "type": "bar",
-                "barMaxWidth": 22,
-                "showBackground": True,
-                "backgroundStyle": {
-                    "color": "#F1F5F9",
-                    "borderRadius": [0, 6, 6, 0],
-                },
-                "data": bar_items,
+                "xAxisIndex": 0,
+                "yAxisIndex": 0,
+                "data": [0] * len(departments),
+                "silent": True,
+                "itemStyle": {"opacity": 0},
+                "tooltip": {"show": False},
+            },
+            {
+                "name": "Chi phí tăng / năm",
+                "type": "bar",
+                "xAxisIndex": 1,
+                "yAxisIndex": 1,
+                "barMaxWidth": 18,
+                "barMinHeight": 2,
+                "data": cost_items,
                 "label": {
                     "show": True,
                     "position": "right",
-                    "distance": 6,
-                    "formatter": value_format,
-                    "fontSize": 11,
+                    "distance": 8,
+                    "formatter": "$%,.0f",
+                    "fontSize": 11.5,
                     "fontFamily": FONT_FAMILY,
                 },
-            }
+            },
+            {
+                "name": "Nhân viên được tăng",
+                "type": "bar",
+                "xAxisIndex": 2,
+                "yAxisIndex": 2,
+                "barMaxWidth": 18,
+                "barMinHeight": 2,
+                "data": count_items,
+                "label": {
+                    "show": True,
+                    "position": "right",
+                    "distance": 8,
+                    "formatter": "%,d",
+                    "fontSize": 11.5,
+                    "fontFamily": FONT_FAMILY,
+                },
+            },
         ],
     }
 
