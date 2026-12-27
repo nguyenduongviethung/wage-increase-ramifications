@@ -1,0 +1,62 @@
+# Executive Light theme for the wage increase simulation dashboard
+
+[theme]
+base = "light"
+primaryColor = "#1D4ED8"
+backgroundColor = "#F6F8FC"
+secondaryBackgroundColor = "#EDF2F9"
+textColor = "#0F172A"
+linkColor = "#1D4ED8"
+borderColor = "#E2E8F0"
+codeBackgroundColor = "#EEF2F7"
+codeTextColor = "#1E293B"
+blueColor = "#2563EB"
+greenColor = "#059669"
+yellowColor = "#D97706"
+orangeColor = "#EA580C"
+redColor = "#DC2626"
+violetColor = "#6366F1"
+grayColor = "#64748B"
+
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap"
+headingFont = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@600..700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+codeFontSize = "13px"
+headingFontSizes = ["28px", "20px", "16px", "15px", "14px", "12px"]
+headingFontWeights = [700, 650, 600, 600, 500, 500]
+metricValueFontSize = "1.9rem"
+metricValueFontWeight = 650
+
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
+showWidgetBorder = true
+showSidebarBorder = true
+linkUnderline = false
+paddingTop = "1.25rem"
+paddingBottom = "2.5rem"
+
+chartCategoricalColors = [
+    "#2563EB",
+    "#0F766E",
+    "#EA580C",
+    "#6366F1",
+    "#0284C7",
+    "#D97706",
+    "#64748B",
+]
+dataframeBorderColor = "#E2E8F0"
+dataframeHeaderBackgroundColor = "#F8FAFC"
+dataframeHeaderTextColor = "#475569"
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+codeBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+primaryColor = "#1D4ED8"
+linkColor = "#1D4ED8"
+paddingTop = "1rem"
+paddingBottom = "1.5rem"

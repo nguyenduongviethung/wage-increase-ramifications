@@ -1,97 +1,217 @@
-"""Custom CSS styling for the Streamlit dashboard."""
+"""Scoped custom styling for bespoke hero, KPI, legend, and card surfaces."""
 
 import streamlit as st
 
 APP_CSS = """
 <style>
-.stApp { background: #F3F7FC; color: #243247; }
-[data-testid="stHeader"] { background: transparent; }
-[data-testid="stMetric"] {
-    background: #FFFFFF; padding: 18px 20px; border-radius: 16px;
-    border: 1px solid #DBEAFE; border-top: 3px solid #2563EB;
-    box-shadow: 0 6px 20px #243B530D;
-    min-height: 118px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+.exec-hero {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(640px 220px at 96% -10%, rgba(37, 99, 235, 0.11), transparent 70%),
+        radial-gradient(420px 180px at 78% 110%, rgba(99, 102, 241, 0.07), transparent 70%),
+        #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 24px 28px;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 10px 28px -16px rgba(15, 23, 42, 0.10);
 }
-[data-testid="stMetricLabel"],
-[data-testid="stMetricLabel"] > div,
-[data-testid="stMetricLabel"] p {
-    color: #64748B; white-space: normal; overflow-wrap: anywhere;
-    line-height: 1.25;
-}
-.kpi-card {
-    background: #FFFFFF; padding: 18px 20px; border-radius: 16px;
-    border: 1px solid #DBEAFE; border-top: 3px solid #2563EB;
-    box-shadow: 0 6px 20px #243B530D;
-    min-height: 118px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-}
-.kpi-label {
-    color: #64748B;
-    font-size: 0.875rem;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-}
-.kpi-value {
-    color: #243247;
-    font-size: 2.1rem;
+.exec-hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #EFF6FF;
+    border: 1px solid #DBEAFE;
+    color: #1D4ED8;
+    font-size: 0.72rem;
     font-weight: 600;
-    line-height: 1.15;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+.exec-hero-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #2563EB;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+.exec-hero h1 {
+    margin: 0 0 6px 0;
+    color: #0F172A;
+    font-size: 1.72rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+}
+.exec-hero p {
+    margin: 0;
+    color: #475569;
+    font-size: 0.94rem;
+    line-height: 1.45;
+}
+
+.scenario-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.scenario-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #334155;
+    font-size: 0.8rem;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
 }
-[data-testid="stHorizontalBlock"] { align-items: stretch !important; }
-[data-testid="stHorizontalBlock"] > [data-testid="column"] {
-    display: flex; flex-direction: column; min-height: 0;
+.scenario-pill strong {
+    color: #0F172A;
+    font-weight: 600;
 }
-[data-testid="stHorizontalBlock"] > [data-testid="column"]
-> div[data-testid="stVerticalBlock"],
-[data-testid="stHorizontalBlock"] > [data-testid="column"]
-> div[data-testid="stVerticalBlockBorderWrapper"] {
-    flex: 1; min-height: 0; display: flex; flex-direction: column;
+.scenario-pill--accent {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1E40AF;
 }
-[data-testid="stVerticalBlockBorderWrapper"]
-> div[data-testid="stVerticalBlock"] {
-    flex: 1; min-height: 0; display: flex; flex-direction: column;
+.scenario-pill--accent strong {
+    color: #1D4ED8;
 }
-.st-key-department-chart-row {
-    flex: 1; min-height: 0; height: 100%;
-    display: flex; flex-direction: column;
+.scenario-meta {
+    margin-left: auto;
+    color: #64748B;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
 }
-.st-key-department-chart-row [data-testid="stHorizontalBlock"] {
-    flex: 1; align-items: stretch;
+
+.kpi-card {
+    background: #FFFFFF;
+    padding: 18px 20px;
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 8px 22px -14px rgba(15, 23, 42, 0.10);
+    min-height: 122px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
 }
-.hero {
-    background: linear-gradient(115deg, #123A70, #2563EB);
-    color: #F8FBFF; padding: 28px 32px; border-radius: 20px;
-    margin-bottom: 20px; box-shadow: 0 12px 30px #243B5322;
+.kpi-card:hover {
+    border-color: #BFDBFE;
+    box-shadow:
+        0 2px 4px rgba(15, 23, 42, 0.05),
+        0 12px 26px -14px rgba(37, 99, 235, 0.18);
 }
-.hero p { color: #DBEAFE; margin-bottom: 0; }
-.assumption { color: #64748B; font-size: 0.88rem; }
+.kpi-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.kpi-label {
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.kpi-badge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #EFF6FF;
+    border: 1px solid #DBEAFE;
+    color: #1D4ED8;
+}
+.kpi-value {
+    color: #0F172A;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+.kpi-sub {
+    color: #64748B;
+    font-size: 0.78rem;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+.kpi-sub strong {
+    color: #1E40AF;
+    font-weight: 600;
+}
+
 .impact-legend {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center; column-gap: 12px; row-gap: 6px;
-    height: 52px; margin-bottom: 4px;
-    color: #475569; font-size: 0.78rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 6px;
+    min-height: 44px;
+    margin-bottom: 2px;
+    color: #475569;
+    font-size: 0.78rem;
 }
 .impact-legend-item {
-    display: flex; align-items: center; gap: 7px; min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
 }
 .impact-legend-item span:last-child {
-    white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
 }
 .impact-legend-swatch {
-    display: inline-block; flex: 0 0 12px; width: 12px; height: 12px;
+    display: inline-block;
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
     border-radius: 3px;
+}
+.card-divider {
+    height: 1px;
+    background: #EEF2F7;
+    margin: 4px 0 12px 0;
+}
+
+.st-key-card-impact,
+.st-key-card-department,
+.st-key-card-dist-current,
+.st-key-card-dist-projected {
+    background: #FFFFFF !important;
+    border-color: #E2E8F0 !important;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 10px 28px -16px rgba(15, 23, 42, 0.10) !important;
 }
 </style>
 """
 
 
 def inject_styles() -> None:
-    """Inject dashboard CSS into the Streamlit page."""
-    st.markdown(APP_CSS, unsafe_allow_html=True)
+    """Inject scoped executive styles into the Streamlit page."""
+    st.html(APP_CSS)
