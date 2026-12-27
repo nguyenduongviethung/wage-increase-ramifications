@@ -49,12 +49,11 @@ def _rerun_dashboard() -> None:
 
 
 def _reset_scenario() -> None:
-    """Reset all scenario controls to default values and refresh dashboard."""
+    """Reset all scenario controls to default values and trigger a full rerun."""
     st.session_state[DEPARTMENT_KEY] = ALL_DEPARTMENTS_LABEL
     st.session_state[PROPOSED_WAGE_KEY] = DEFAULT_PROPOSED_WAGE
     st.session_state[REQUIRED_SERVICE_KEY] = DEFAULT_REQUIRED_SERVICE
     st.session_state[HOURS_PER_YEAR_KEY] = DEFAULT_HOURS_PER_YEAR
-    st.rerun(DASHBOARD_FRAGMENT_KEY)
 
 
 def render_sidebar(employees: pd.DataFrame) -> None:
