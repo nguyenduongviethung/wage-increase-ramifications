@@ -607,10 +607,6 @@ def make_department_dual_chart(
             }
         )
 
-    max_cost = max((round(float(v), 2) for v in costs), default=0.0)
-    max_count = max((int(v) for v in counts), default=0)
-    cost_axis_max = max_cost * 1.15 if max_cost > 0 else 1
-
     return {
         "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
@@ -666,14 +662,12 @@ def make_department_dual_chart(
                 "gridIndex": 1,
                 "show": False,
                 "min": 0,
-                "max": cost_axis_max,
             },
             {
                 "type": "value",
                 "gridIndex": 2,
                 "show": False,
                 "min": 0,
-                "max": max_count if max_count > 0 else 1,
             },
         ],
         "yAxis": [
@@ -729,7 +723,6 @@ def make_department_dual_chart(
                 "type": "bar",
                 "xAxisIndex": 1,
                 "yAxisIndex": 1,
-                "barMaxWidth": 18,
                 "data": cost_items,
                 "label": {
                     "show": True,
@@ -745,7 +738,6 @@ def make_department_dual_chart(
                 "type": "bar",
                 "xAxisIndex": 2,
                 "yAxisIndex": 2,
-                "barMaxWidth": 18,
                 "data": count_items,
                 "label": {
                     "show": True,
