@@ -64,7 +64,7 @@ def make_data_zoom_toolbox(
                     "borderWidth": 2,
                 },
             },
-            "restore": {},
+            "restore": {"title": "Đặt lại zoom"},
         },
         "right": 0,
         "top": 0,
@@ -607,13 +607,28 @@ def make_department_dual_chart(
             }
         )
 
-    max_cost = max((float(v) for v in costs), default=0.0)
+    max_cost = max((round(float(v), 2) for v in costs), default=0.0)
     max_count = max((int(v) for v in counts), default=0)
+    cost_axis_max = max_cost * 1.15 if max_cost > 0 else 1
 
     return {
         "textStyle": {"fontFamily": FONT_FAMILY},
         "animationDuration": ANIMATION_UPDATE_MS,
         "animationDurationUpdate": ANIMATION_UPDATE_MS,
+        "toolbox": make_data_zoom_toolbox(
+            y_axis_index=[0],
+        ),
+        "dataZoom": [
+            {
+                "id": "department-category-zoom",
+                "type": "inside",
+                "yAxisIndex": [0, 1, 2],
+                "filterMode": "filter",
+                "disabled": True,
+                "start": 0,
+                "end": 100,
+            }
+        ],
         "tooltip": {
             **TOOLTIP_CHROME,
             "trigger": "item",
@@ -624,22 +639,22 @@ def make_department_dual_chart(
         "grid": [
             {
                 "left": "0%",
-                "width": "35%",
-                "top": 6,
+                "width": "100%",
+                "top": 52,
                 "bottom": 6,
                 "containLabel": False,
             },
             {
                 "left": "36%",
                 "width": "18%",
-                "top": 6,
+                "top": 52,
                 "bottom": 6,
                 "containLabel": False,
             },
             {
                 "left": "69%",
                 "width": "22%",
-                "top": 6,
+                "top": 52,
                 "bottom": 6,
                 "containLabel": False,
             },
@@ -651,7 +666,7 @@ def make_department_dual_chart(
                 "gridIndex": 1,
                 "show": False,
                 "min": 0,
-                "max": max_cost if max_cost > 0 else 1,
+                "max": cost_axis_max,
             },
             {
                 "type": "value",
@@ -715,7 +730,6 @@ def make_department_dual_chart(
                 "xAxisIndex": 1,
                 "yAxisIndex": 1,
                 "barMaxWidth": 18,
-                "barMinHeight": 2,
                 "data": cost_items,
                 "label": {
                     "show": True,
@@ -732,7 +746,6 @@ def make_department_dual_chart(
                 "xAxisIndex": 2,
                 "yAxisIndex": 2,
                 "barMaxWidth": 18,
-                "barMinHeight": 2,
                 "data": count_items,
                 "label": {
                     "show": True,

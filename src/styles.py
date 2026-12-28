@@ -199,6 +199,10 @@ APP_CSS = """
         0 10px 28px -16px rgba(15, 23, 42, 0.10) !important;
 }
 
+.st-key-department-dual-chart {
+    margin-top: -24px;
+}
+
 .st-key-proposed_wage [role="group"] > div > div:has(input[type="range"]) > div:last-child,
 .st-key-proposed_wage [role="group"] > div > div:has(input[type="range"]) + div,
 .st-key-required_service_years [role="group"] > div > div:has(input[type="range"]) > div:last-child,
