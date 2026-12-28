@@ -22,7 +22,6 @@ from src.config import (
     DEFAULT_PROPOSED_WAGE,
     DEFAULT_REQUIRED_SERVICE,
     DEPARTMENT_COLUMN,
-    HOURS_STEP,
     MAX_HOURS_PER_YEAR,
     MAX_PROPOSED_WAGE,
     MAX_REQUIRED_SERVICE,
@@ -50,6 +49,7 @@ PROPOSED_WAGE_TEXT_KEY = "proposed_wage_text"
 REQUIRED_SERVICE_KEY = "required_service_years"
 REQUIRED_SERVICE_TEXT_KEY = "required_service_years_text"
 HOURS_PER_YEAR_KEY = "hours_per_year"
+HOURS_PER_YEAR_TEXT_KEY = "hours_per_year_text"
 SAVED_SCENARIOS_KEY = "saved_scenarios"
 SCENARIO_COUNTER_KEY = "saved_scenario_counter"
 SCENARIO_NAME_INPUT_KEY = "scenario_name_input"
@@ -75,6 +75,11 @@ def _format_hours_per_year(value: float) -> str:
     return f"{value:,.10g}"
 
 
+def _format_hours_text(value: float) -> str:
+    """Format annual hours with a dot decimal separator for the text input."""
+    return f"{value:.10g}"
+
+
 def _ensure_sidebar_state() -> None:
     """Initialize sidebar widget state keys once to avoid default/state conflicts."""
     st.session_state.setdefault(DEPARTMENT_KEY, ALL_DEPARTMENTS_LABEL)
@@ -89,6 +94,10 @@ def _ensure_sidebar_state() -> None:
         _format_service_text(int(st.session_state[REQUIRED_SERVICE_KEY])),
     )
     st.session_state.setdefault(HOURS_PER_YEAR_KEY, DEFAULT_HOURS_PER_YEAR)
+    st.session_state.setdefault(
+        HOURS_PER_YEAR_TEXT_KEY,
+        _format_hours_text(float(st.session_state[HOURS_PER_YEAR_KEY])),
+    )
 
 
 def _rerun_dashboard() -> None:
@@ -166,6 +175,36 @@ def _sync_service_from_text() -> None:
         )
 
 
+def _sync_hours_from_text() -> None:
+    """Parse and clamp annual hours text field while keeping a dot decimal format."""
+    raw = str(st.session_state.get(HOURS_PER_YEAR_TEXT_KEY, "")).strip()
+    if "," in raw and "." in raw:
+        cleaned = raw.replace(",", "").strip()
+    else:
+        cleaned = raw.replace(",", ".").strip()
+    current = float(
+        st.session_state.get(HOURS_PER_YEAR_KEY, DEFAULT_HOURS_PER_YEAR)
+    )
+    try:
+        parsed = float(cleaned)
+    except ValueError:
+        st.session_state[HOURS_PER_YEAR_TEXT_KEY] = _format_hours_text(current)
+        st.toast(
+            f"Vui lòng nhập số giờ làm hợp lệ từ {MIN_HOURS_PER_YEAR:g} đến {MAX_HOURS_PER_YEAR:g}.",
+            icon=":material/warning:",
+        )
+        return
+
+    clamped = min(max(parsed, MIN_HOURS_PER_YEAR), MAX_HOURS_PER_YEAR)
+    st.session_state[HOURS_PER_YEAR_KEY] = clamped
+    st.session_state[HOURS_PER_YEAR_TEXT_KEY] = _format_hours_text(clamped)
+    if parsed < MIN_HOURS_PER_YEAR or parsed > MAX_HOURS_PER_YEAR:
+        st.toast(
+            f"Giờ làm/năm được giới hạn trong khoảng {MIN_HOURS_PER_YEAR:g}–{MAX_HOURS_PER_YEAR:g}.",
+            icon=":material/info:",
+        )
+
+
 def _reset_scenario() -> None:
     """Reset all scenario controls to default values and trigger a full rerun."""
     st.session_state[DEPARTMENT_KEY] = ALL_DEPARTMENTS_LABEL
@@ -178,6 +217,9 @@ def _reset_scenario() -> None:
         DEFAULT_REQUIRED_SERVICE
     )
     st.session_state[HOURS_PER_YEAR_KEY] = DEFAULT_HOURS_PER_YEAR
+    st.session_state[HOURS_PER_YEAR_TEXT_KEY] = _format_hours_text(
+        DEFAULT_HOURS_PER_YEAR
+    )
 
 
 def apply_pending_scenario_load() -> None:
@@ -200,6 +242,9 @@ def apply_pending_scenario_load() -> None:
             pending_config.required_service_years
         )
         st.session_state[HOURS_PER_YEAR_KEY] = pending_config.hours_per_year
+        st.session_state[HOURS_PER_YEAR_TEXT_KEY] = _format_hours_text(
+            pending_config.hours_per_year
+        )
 
     if st.session_state.pop(PENDING_CLEAR_NAME_KEY, False):
         st.session_state[SCENARIO_NAME_INPUT_KEY] = ""
@@ -354,15 +399,12 @@ def render_sidebar(employees: pd.DataFrame) -> None:
             key=REQUIRED_SERVICE_KEY,
             on_change=_sync_service_from_slider,
         )
-        st.number_input(
+        st.text_input(
             "Giờ làm có lương mỗi năm",
-            min_value=MIN_HOURS_PER_YEAR,
-            max_value=MAX_HOURS_PER_YEAR,
-            step=HOURS_STEP,
-            format="%.10g",
+            placeholder=_format_hours_text(DEFAULT_HOURS_PER_YEAR),
             help="Dùng để ước tính chi phí lương năm. Mặc định: 2667.77264 giờ/năm.",
-            key=HOURS_PER_YEAR_KEY,
-            on_change=_rerun_dashboard,
+            key=HOURS_PER_YEAR_TEXT_KEY,
+            on_change=_sync_hours_from_text,
         )
         st.space("small")
         st.button(
