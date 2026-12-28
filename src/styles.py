@@ -199,6 +199,22 @@ APP_CSS = """
         0 10px 28px -16px rgba(15, 23, 42, 0.10) !important;
 }
 
+.st-key-proposed_wage [role="group"] > div > div:has(input[type="range"]) > div:last-child,
+.st-key-proposed_wage [role="group"] > div > div:has(input[type="range"]) + div,
+.st-key-required_service_years [role="group"] > div > div:has(input[type="range"]) > div:last-child,
+.st-key-required_service_years [role="group"] > div > div:has(input[type="range"]) + div {
+    display: none !important;
+}
+.st-key-proposed_wage [role="group"] > div,
+.st-key-required_service_years [role="group"] > div {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+}
+.st-key-proposed_wage,
+.st-key-required_service_years {
+    margin-top: -8px;
+}
+
 .compare-empty-state {
     padding: 4px 0 8px 0;
 }

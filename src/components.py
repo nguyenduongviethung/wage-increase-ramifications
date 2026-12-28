@@ -46,7 +46,9 @@ from src.simulation import (
 DASHBOARD_FRAGMENT_KEY = "dashboard"
 DEPARTMENT_KEY = "selected_department_option"
 PROPOSED_WAGE_KEY = "proposed_wage"
+PROPOSED_WAGE_TEXT_KEY = "proposed_wage_text"
 REQUIRED_SERVICE_KEY = "required_service_years"
+REQUIRED_SERVICE_TEXT_KEY = "required_service_years_text"
 HOURS_PER_YEAR_KEY = "hours_per_year"
 SAVED_SCENARIOS_KEY = "saved_scenarios"
 SCENARIO_COUNTER_KEY = "saved_scenario_counter"
@@ -58,16 +60,118 @@ BASELINE_SCENARIO_KEY = "comparison_baseline_id"
 DEPT_COMPARE_METRIC_KEY = "comparison_dept_metric"
 
 
+def _format_wage_text(value: float) -> str:
+    """Format a proposed wage value for the synchronized text input."""
+    return f"{value:.2f}"
+
+
+def _format_service_text(value: int) -> str:
+    """Format a required service years value for the synchronized text input."""
+    return str(int(value))
+
+
+def _ensure_sidebar_state() -> None:
+    """Initialize sidebar widget state keys once to avoid default/state conflicts."""
+    st.session_state.setdefault(DEPARTMENT_KEY, ALL_DEPARTMENTS_LABEL)
+    st.session_state.setdefault(PROPOSED_WAGE_KEY, DEFAULT_PROPOSED_WAGE)
+    st.session_state.setdefault(
+        PROPOSED_WAGE_TEXT_KEY,
+        _format_wage_text(float(st.session_state[PROPOSED_WAGE_KEY])),
+    )
+    st.session_state.setdefault(REQUIRED_SERVICE_KEY, DEFAULT_REQUIRED_SERVICE)
+    st.session_state.setdefault(
+        REQUIRED_SERVICE_TEXT_KEY,
+        _format_service_text(int(st.session_state[REQUIRED_SERVICE_KEY])),
+    )
+    st.session_state.setdefault(HOURS_PER_YEAR_KEY, DEFAULT_HOURS_PER_YEAR)
+
+
 def _rerun_dashboard() -> None:
     """Rerun only the dashboard fragment when a sidebar control changes."""
     st.rerun(DASHBOARD_FRAGMENT_KEY)
+
+
+def _sync_wage_from_slider() -> None:
+    """Sync the wage text field when the wage slider changes."""
+    value = float(st.session_state[PROPOSED_WAGE_KEY])
+    st.session_state[PROPOSED_WAGE_TEXT_KEY] = _format_wage_text(value)
+
+
+def _sync_wage_from_text() -> None:
+    """Parse and clamp the wage text field, then sync the wage slider."""
+    raw = str(st.session_state.get(PROPOSED_WAGE_TEXT_KEY, "")).strip()
+    cleaned = raw.replace("$", "").replace(",", ".").strip()
+    current = float(
+        st.session_state.get(PROPOSED_WAGE_KEY, DEFAULT_PROPOSED_WAGE)
+    )
+    try:
+        parsed = float(cleaned)
+    except ValueError:
+        st.session_state[PROPOSED_WAGE_TEXT_KEY] = _format_wage_text(current)
+        st.toast(
+            f"Vui lòng nhập mức lương hợp lệ từ ${MIN_PROPOSED_WAGE:.2f} đến ${MAX_PROPOSED_WAGE:.2f}.",
+            icon=":material/warning:",
+        )
+        return
+
+    clamped = round(min(max(parsed, MIN_PROPOSED_WAGE), MAX_PROPOSED_WAGE), 2)
+    st.session_state[PROPOSED_WAGE_KEY] = clamped
+    st.session_state[PROPOSED_WAGE_TEXT_KEY] = _format_wage_text(clamped)
+    if parsed < MIN_PROPOSED_WAGE or parsed > MAX_PROPOSED_WAGE:
+        st.toast(
+            f"Mức lương được giới hạn trong khoảng ${MIN_PROPOSED_WAGE:.2f}–${MAX_PROPOSED_WAGE:.2f}.",
+            icon=":material/info:",
+        )
+
+
+def _sync_service_from_slider() -> None:
+    """Sync the service years text field when the service slider changes."""
+    value = int(st.session_state[REQUIRED_SERVICE_KEY])
+    st.session_state[REQUIRED_SERVICE_TEXT_KEY] = _format_service_text(value)
+
+
+def _sync_service_from_text() -> None:
+    """Parse and clamp the service years text field, then sync the service slider."""
+    raw = str(st.session_state.get(REQUIRED_SERVICE_TEXT_KEY, "")).strip()
+    cleaned = raw.replace(",", ".").strip()
+    current = int(
+        st.session_state.get(REQUIRED_SERVICE_KEY, DEFAULT_REQUIRED_SERVICE)
+    )
+    try:
+        parsed = float(cleaned)
+    except ValueError:
+        st.session_state[REQUIRED_SERVICE_TEXT_KEY] = _format_service_text(
+            current
+        )
+        st.toast(
+            f"Vui lòng nhập số năm thâm niên từ {MIN_REQUIRED_SERVICE} đến {MAX_REQUIRED_SERVICE}.",
+            icon=":material/warning:",
+        )
+        return
+
+    clamped = min(
+        max(int(round(parsed)), MIN_REQUIRED_SERVICE), MAX_REQUIRED_SERVICE
+    )
+    st.session_state[REQUIRED_SERVICE_KEY] = clamped
+    st.session_state[REQUIRED_SERVICE_TEXT_KEY] = _format_service_text(clamped)
+    if parsed < MIN_REQUIRED_SERVICE or parsed > MAX_REQUIRED_SERVICE:
+        st.toast(
+            f"Thâm niên được giới hạn trong khoảng {MIN_REQUIRED_SERVICE}–{MAX_REQUIRED_SERVICE} năm.",
+            icon=":material/info:",
+        )
 
 
 def _reset_scenario() -> None:
     """Reset all scenario controls to default values and trigger a full rerun."""
     st.session_state[DEPARTMENT_KEY] = ALL_DEPARTMENTS_LABEL
     st.session_state[PROPOSED_WAGE_KEY] = DEFAULT_PROPOSED_WAGE
+    st.session_state[PROPOSED_WAGE_TEXT_KEY] = _format_wage_text(
+        DEFAULT_PROPOSED_WAGE
+    )
     st.session_state[REQUIRED_SERVICE_KEY] = DEFAULT_REQUIRED_SERVICE
+    st.session_state[REQUIRED_SERVICE_TEXT_KEY] = _format_service_text(
+        DEFAULT_REQUIRED_SERVICE
+    )
     st.session_state[HOURS_PER_YEAR_KEY] = DEFAULT_HOURS_PER_YEAR
 
 
@@ -81,7 +185,13 @@ def apply_pending_scenario_load() -> None:
             pending_config.selected_department or ALL_DEPARTMENTS_LABEL
         )
         st.session_state[PROPOSED_WAGE_KEY] = pending_config.proposed_wage
+        st.session_state[PROPOSED_WAGE_TEXT_KEY] = _format_wage_text(
+            pending_config.proposed_wage
+        )
         st.session_state[REQUIRED_SERVICE_KEY] = (
+            pending_config.required_service_years
+        )
+        st.session_state[REQUIRED_SERVICE_TEXT_KEY] = _format_service_text(
             pending_config.required_service_years
         )
         st.session_state[HOURS_PER_YEAR_KEY] = pending_config.hours_per_year
@@ -193,6 +303,7 @@ def _clear_all_scenarios() -> None:
 
 def render_sidebar(employees: pd.DataFrame) -> None:
     """Render scenario controls in the sidebar that target the dashboard fragment."""
+    _ensure_sidebar_state()
     with st.sidebar:
         st.subheader("Thiết lập kịch bản", icon=":material/tune:")
         st.caption("Điều chỉnh tham số để ước tính tác động ngân sách theo thời gian thực.")
@@ -207,30 +318,41 @@ def render_sidebar(employees: pd.DataFrame) -> None:
             on_change=_rerun_dashboard,
         )
         st.caption("Chọn phòng ban để làm nổi bật và so sánh với toàn công ty.")
-        st.slider(
-            "Mức lương giờ đề xuất",
-            min_value=MIN_PROPOSED_WAGE,
-            max_value=MAX_PROPOSED_WAGE,
-            value=DEFAULT_PROPOSED_WAGE,
-            step=WAGE_STEP,
-            format="$%.2f",
-            key=PROPOSED_WAGE_KEY,
-            on_change=_rerun_dashboard,
+        st.text_input(
+            "Mức lương giờ đề xuất ($)",
+            placeholder=_format_wage_text(DEFAULT_PROPOSED_WAGE),
+            key=PROPOSED_WAGE_TEXT_KEY,
+            on_change=_sync_wage_from_text,
         )
         st.slider(
+            "Thanh trượt mức lương giờ đề xuất",
+            min_value=MIN_PROPOSED_WAGE,
+            max_value=MAX_PROPOSED_WAGE,
+            step=WAGE_STEP,
+            format="$%.2f",
+            label_visibility="collapsed",
+            key=PROPOSED_WAGE_KEY,
+            on_change=_sync_wage_from_slider,
+        )
+        st.text_input(
             "Thâm niên tối thiểu (năm)",
+            placeholder=_format_service_text(DEFAULT_REQUIRED_SERVICE),
+            key=REQUIRED_SERVICE_TEXT_KEY,
+            on_change=_sync_service_from_text,
+        )
+        st.slider(
+            "Thanh trượt thâm niên tối thiểu (năm)",
             min_value=MIN_REQUIRED_SERVICE,
             max_value=MAX_REQUIRED_SERVICE,
-            value=DEFAULT_REQUIRED_SERVICE,
             step=1,
+            label_visibility="collapsed",
             key=REQUIRED_SERVICE_KEY,
-            on_change=_rerun_dashboard,
+            on_change=_sync_service_from_slider,
         )
         st.number_input(
             "Giờ làm có lương mỗi năm",
             min_value=MIN_HOURS_PER_YEAR,
             max_value=MAX_HOURS_PER_YEAR,
-            value=DEFAULT_HOURS_PER_YEAR,
             step=HOURS_STEP,
             help="Dùng để ước tính chi phí lương năm. Mặc định: 40 giờ × 52 tuần.",
             key=HOURS_PER_YEAR_KEY,
