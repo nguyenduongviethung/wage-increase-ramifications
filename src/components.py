@@ -70,6 +70,11 @@ def _format_service_text(value: int) -> str:
     return str(int(value))
 
 
+def _format_hours_per_year(value: float) -> str:
+    """Format annual hours without redundant fractional zeroes."""
+    return f"{value:,.10g}"
+
+
 def _ensure_sidebar_state() -> None:
     """Initialize sidebar widget state keys once to avoid default/state conflicts."""
     st.session_state.setdefault(DEPARTMENT_KEY, ALL_DEPARTMENTS_LABEL)
@@ -354,7 +359,8 @@ def render_sidebar(employees: pd.DataFrame) -> None:
             min_value=MIN_HOURS_PER_YEAR,
             max_value=MAX_HOURS_PER_YEAR,
             step=HOURS_STEP,
-            help="Dùng để ước tính chi phí lương năm. Mặc định: 40 giờ × 52 tuần.",
+            format="%.10g",
+            help="Dùng để ước tính chi phí lương năm. Mặc định: 2667.77264 giờ/năm.",
             key=HOURS_PER_YEAR_KEY,
             on_change=_rerun_dashboard,
         )
@@ -415,7 +421,7 @@ def get_scenario_config() -> ScenarioConfig:
         required_service_years=int(
             st.session_state.get(REQUIRED_SERVICE_KEY, DEFAULT_REQUIRED_SERVICE)
         ),
-        hours_per_year=int(
+        hours_per_year=float(
             st.session_state.get(HOURS_PER_YEAR_KEY, DEFAULT_HOURS_PER_YEAR)
         ),
     )
@@ -446,7 +452,7 @@ def render_assumption(config: ScenarioConfig, employee_count: int) -> None:
           <span class="scenario-pill scenario-pill--accent">Phạm vi: <strong>{scope_label}</strong></span>
           <span class="scenario-pill">Mức sàn đề xuất: <strong>${config.proposed_wage:.2f}/giờ</strong></span>
           <span class="scenario-pill">Thâm niên: <strong>≥ {config.required_service_years} năm</strong></span>
-          <span class="scenario-meta">{config.hours_per_year:,} giờ/năm · {employee_count:,} nhân viên</span>
+          <span class="scenario-meta">{_format_hours_per_year(config.hours_per_year)} giờ/năm · {employee_count:,} nhân viên</span>
         </div>
         """
     )
@@ -839,7 +845,7 @@ def render_comparison_tab(employees: pd.DataFrame) -> None:
                     "Thâm niên tối thiểu", format="%d năm"
                 ),
                 "hours_per_year": st.column_config.NumberColumn(
-                    "Giờ / năm", format="%,d"
+                    "Giờ / năm", format="%,.5f"
                 ),
                 "annual_cost": st.column_config.NumberColumn(
                     "Chi phí tăng / năm", format="$%,.0f"
@@ -991,7 +997,7 @@ def render_comparison_tab(employees: pd.DataFrame) -> None:
                         <div class="saved-scenario-meta">
                           {scope} · Sàn ${item.config.proposed_wage:.2f}/giờ ·
                           Thâm niên ≥ {item.config.required_service_years} năm ·
-                          {item.config.hours_per_year:,} giờ/năm
+                          {_format_hours_per_year(item.config.hours_per_year)} giờ/năm
                         </div>
                       </div>
                     </div>

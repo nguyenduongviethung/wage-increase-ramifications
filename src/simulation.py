@@ -25,7 +25,7 @@ class ScenarioConfig:
     selected_department: Optional[str]
     proposed_wage: float
     required_service_years: int
-    hours_per_year: int
+    hours_per_year: float
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ def simulate_increase(
     employees: pd.DataFrame,
     proposed_wage: float,
     required_service_years: int,
-    hours_per_year: int,
+    hours_per_year: float,
 ) -> pd.DataFrame:
     """Compute per-employee wage impact under the proposed scenario."""
     result = employees.copy()
@@ -108,7 +108,7 @@ def compute_kpis(
     scenario: pd.DataFrame,
     impact_by_department: pd.DataFrame,
     selected_department: Optional[str],
-    hours_per_year: int = DEFAULT_HOURS_PER_YEAR,
+    hours_per_year: float = DEFAULT_HOURS_PER_YEAR,
 ) -> ScenarioKPIs:
     """Compute displayed annual cost, headcount, and context metrics for the active scope."""
     if selected_department:
